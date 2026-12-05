@@ -508,6 +508,7 @@ footer{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 20px
       <div class="cat-actions">
         <button type="button" class="btn ghost" id="exportBtn"></button>
         <button type="button" class="btn soft" id="ticketBarcodesBtn">Создать товары талонов</button>
+        <button type="button" class="btn ghost" id="printTicketQRBtn">Печать QR-кодов</button>
         <button type="button" class="btn primary" id="addBtn"></button>
       </div>
     </div>
@@ -859,7 +860,37 @@ function createTicketBarcodes(){
  switchView('catalog');
  toast('Готово: товары талонов добавлены. Открой карточку любого талона и измени цену.','ok');
 }
+
 $('#ticketBarcodesBtn').addEventListener('click',createTicketBarcodes);
+
+function printQRDocument(){
+ const win=window.open('','_blank');
+ if(!win){toast('Разрешите всплывающие окна для печати QR-кодов','warn');return}
+ if(!window.qrcode){win.close();toast('QR-библиотека ещё загружается — попробуйте через секунду','warn');return}
+ const ticketProducts=products.filter(p=>(p.cat||'').toLowerCase()==='талоны'||/^талон/i.test(p.name||''));
+ const entries=[];
+ ticketProducts.forEach(p=>(p.codes||[]).filter(c=>c.type!=='barcode'&&(!c.format||c.format==='QR_CODE')).forEach(c=>entries.push({title:p.name,sub:'Цена: '+money(p.price),code:c.v})));
+ const used=new Set(products.flatMap(p=>(p.codes||[]).map(c=>String(c.v).toLowerCase())));
+ for(let i=1;i<=10;i++){
+  const code='NEWPRODUCT-'+String(i).padStart(3,'0');
+  if(!used.has(code.toLowerCase()))entries.push({title:'Новый товар '+String(i).padStart(2,'0'),sub:'Для подключения позже',code});
+ }
+ if(!entries.length){win.close();toast('В каталоге пока нет QR-кодов талонов','warn');return}
+ const escHtml=v=>String(v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ function printSvg(value){
+  const q=qrMatrix(value);if(!q)return '';
+  const n=q.getModuleCount(),quiet=4,total=n+quiet*2,rects=[];
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))rects.push('<rect x="'+(c+quiet)+'" y="'+(r+quiet)+'" width="1" height="1"/>');
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+total+' '+total+'" shape-rendering="crispEdges"><rect width="'+total+'" height="'+total+'" fill="#fff"/><g fill="#000">'+rects.join('')+'</g></svg>';
+ }
+ const cards=entries.map((e,i)=>'<article class="ticket"><h1>'+escHtml(e.title)+'</h1><p>'+escHtml(e.sub)+'</p><div class="qr">'+printSvg(e.code)+'</div><code>'+escHtml(e.code)+'</code><small>'+(i+1)+' / '+entries.length+'</small></article>').join('');
+ win.document.open();
+ win.document.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>QR-коды для печати</title><style>@page{size:58mm 90mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:"Times New Roman",serif}.ticket{width:58mm;height:90mm;padding:4mm;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;page-break-after:always;break-after:page;overflow:hidden;text-align:center}.ticket h1{font-size:15pt;font-weight:700;margin:2mm 0 1mm}.ticket p{font-size:10pt;margin:0 0 3mm}.qr{width:43mm;height:43mm;display:flex;align-items:center;justify-content:center}.qr svg{width:43mm;height:43mm;display:block}.ticket code{font:8pt "Courier New",monospace;margin-top:3mm;overflow-wrap:anywhere}.ticket small{font-size:8pt;margin-top:auto;padding-bottom:1mm}@media screen{body{background:#ddd}.ticket{margin:8px auto;background:#fff;box-shadow:0 1px 8px #999}}@media print{.ticket{margin:0}}</style></head><body>'+cards+'</body></html>');
+ win.document.close();
+ setTimeout(()=>{win.focus();win.print()},700);
+ toast('Документ подготовлен: '+entries.length+' QR-кодов','ok');
+}
+$('#printTicketQRBtn').addEventListener('click',printQRDocument);
 
 function patchQty(id,d){const p=byId(id);if(!p)return;const old=p.qty;p.qty=Math.max(0,p.qty+d);if(old===p.qty)return;save();
  const card=$('#grid').querySelector(`[data-id="${id}"]`);if(card){card.querySelector('[data-qty]').textContent=p.qty;const b=card.querySelector('[data-badge]');if(b)b.outerHTML=badgeHtml(p)}
