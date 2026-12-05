@@ -547,6 +547,8 @@ footer{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 20px
 <noscript><div style="position:fixed;inset:0;background:#070A11;color:#EEF3E6;display:flex;align-items:center;justify-content:center;z-index:99;padding:20px;text-align:center">Для работы КьюарКода включите JavaScript.</div></noscript>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
@@ -623,6 +625,8 @@ const byId=id=>products.find(p=>p.id===id);
 const primary=p=>p.codes[0]?p.codes[0].v:'';
 const allCodes=()=>products.flatMap(p=>p.codes.map(c=>c.v));
 function genCode(){let c;const set=new Set(allCodes().map(x=>x.toLowerCase()));do{c='KK-'+[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()}while(set.has(c.toLowerCase()));return c}
+function barcodeSVG(value,format){if(!window.JsBarcode)return null;try{const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');window.JsBarcode(svg,String(value),{format:format||'CODE128',displayValue:false,margin:4,lineColor:'#10141C',background:'#F5F1E4'});return new XMLSerializer().serializeToString(svg)}catch(e){return null}}
+function decodeAny(canvas){try{const ctx=canvas.getContext('2d',{willReadFrequently:true}),w=canvas.width,h=canvas.height,img=ctx.getImageData(0,0,w,h);if(window.jsQR){const q=jsQR(img.data,w,h,{inversionAttempts:'attemptBoth'});if(q&&q.data)return {data:q.data,format:'QR_CODE',location:q.location}}if(window.ZXing){const z=window.ZXing,reader=new z.MultiFormatReader(),hints=new Map();hints.set(z.DecodeHintType.POSSIBLE_FORMATS,[z.BarcodeFormat.EAN_13,z.BarcodeFormat.EAN_8,z.BarcodeFormat.UPC_A,z.BarcodeFormat.UPC_E,z.BarcodeFormat.CODE_128,z.BarcodeFormat.CODE_39,z.BarcodeFormat.CODE_93,z.BarcodeFormat.ITF,z.BarcodeFormat.CODABAR,z.BarcodeFormat.QR_CODE,z.BarcodeFormat.DATA_MATRIX,z.BarcodeFormat.PDF_417,z.BarcodeFormat.AZTEC]);reader.setHints(hints);try{const src=new z.RGBLuminanceSource(img.data,w,h),bitmap=new z.BinaryBitmap(new z.HybridBinarizer(src)),result=reader.decode(bitmap);return {data:result.getText(),format:String(result.getBarcodeFormat()),location:null}}catch(e){return null}finally{reader.reset()}}}catch(e){}return null}
 function codeOwner(v,excludeId){const t=String(v).trim().toLowerCase();return products.find(p=>p.id!==excludeId&&p.codes.some(c=>c.v.toLowerCase()===t))||null}
 function lookup(raw){const t=String(raw||'').trim();if(!t)return null;const tl=t.toLowerCase();
  let p=products.find(x=>x.codes.some(c=>c.v===t));if(p)return p;
@@ -693,9 +697,7 @@ function fxTick(t){fx.raf=null;const dt=Math.min(48,t-(fx.lastT||t)||16);fx.last
   const cw=Math.min(cam.decN%5===0?1280:640,video.videoWidth),ch=Math.round(video.videoHeight*cw/video.videoWidth);
   if(capC.width!==cw||capC.height!==ch){capC.width=cw;capC.height=ch}
   capCtx.drawImage(video,0,0,cw,ch);
-  try{const img=capCtx.getImageData(0,0,cw,ch),res=window.jsQR?jsQR(img.data,cw,ch,{inversionAttempts:'attemptBoth'}):null;
-   if(res&&res.data){const L=res.location;fx.corners={pts:[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner].map(mapPt),until:t+900};
-    const cx=(fx.corners.pts[0].x+fx.corners.pts[2].x)/2,cy=(fx.corners.pts[0].y+fx.corners.pts[2].y)/2;burst(cx,cy,!!lookup(res.data));handleScan(res.data,'camera')}}catch(e){}}
+  try{const res=decodeAny(capC);if(res&&res.data){if(res.location){const L=res.location;fx.corners={pts:[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner].map(mapPt),until:t+900};const cx=(fx.corners.pts[0].x+fx.corners.pts[2].x)/2,cy=(fx.corners.pts[0].y+fx.corners.pts[2].y)/2;burst(cx,cy,!!lookup(res.data))}handleScan(res.data,'camera',res.format)}}catch(e){}}
  if(cam.on||fx.corners||fx.parts.length)ensureFx();else fctx.clearRect(0,0,fx.w,fx.h)}
 let flashTimer=null;
 function flashVP(ok){viewport.classList.remove('flash-ok','flash-err');void viewport.offsetWidth;viewport.classList.add(ok?'flash-ok':'flash-err');clearTimeout(flashTimer);flashTimer=setTimeout(()=>viewport.classList.remove('flash-ok','flash-err'),560)}
@@ -717,22 +719,22 @@ $('#switchBtn').addEventListener('click',()=>{if(!cam.devices.length)return;cons
 window.addEventListener('resize',()=>{sizeFx();sizeBfx()});
 window.addEventListener('pagehide',()=>{stopCamera();stopBind()});
 
-function decodeImageFile(file,cb){if(!window.jsQR){toast('Библиотека распознавания не загружена','err');return}
+function decodeImageFile(file,cb){if(!window.jsQR&&!window.ZXing){toast('Библиотека распознавания не загружена','err');return}
  const url=URL.createObjectURL(file),img=new Image();
  img.onload=()=>{URL.revokeObjectURL(url);
-  const tryD=max=>{const s=Math.min(1,max/Math.max(img.width,img.height)),w=Math.max(2,Math.round(img.width*s)),h=Math.max(2,Math.round(img.height*s));capC.width=w;capC.height=h;capCtx.drawImage(img,0,0,w,h);try{const d=capCtx.getImageData(0,0,w,h);return jsQR(d.data,w,h,{inversionAttempts:'attemptBoth'})}catch(e){return null}};
-  const res=tryD(1600)||tryD(800);cb(res&&res.data?res.data:null)};
+  const tryD=max=>{const s=Math.min(1,max/Math.max(img.width,img.height)),w=Math.max(2,Math.round(img.width*s)),h=Math.max(2,Math.round(img.height*s));capC.width=w;capC.height=h;capCtx.drawImage(img,0,0,w,h);try{return decodeAny(capC)}catch(e){return null}};
+  const res=tryD(1600)||tryD(800);cb(res&&res.data?res.data:null,res&&res.format)};
  img.onerror=()=>{URL.revokeObjectURL(url);toast('Не удалось прочитать изображение','err')};img.src=url}
 $('#uploadBtn').innerHTML=icon('image',16)+'Фото с QR';
 $('#uploadBtn').addEventListener('click',()=>$('#fileInput').click());
 $('#fileInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
- decodeImageFile(f,v=>{if(v){burst(fx.w/2,fx.h/2,!!lookup(v));handleScan(v,'photo')}else{flashVP(false);beep('miss');toast('QR-код не найден на изображении','warn')}})});
+ decodeImageFile(f,(v,fmt)=>{if(v){burst(fx.w/2,fx.h/2,!!lookup(v));handleScan(v,'photo',fmt)}else{flashVP(false);beep('miss');toast('QR-код или штрихкод не найден на изображении','warn')}})});
 $('#manualForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#manualInput').value.trim();if(!v)return;burst(fx.w/2,fx.h/2,!!lookup(v));handleScan(v,'manual');$('#manualInput').value=''});
 
 /* ---------- скан ---------- */
-function handleScan(raw,source){const code=String(raw||'').trim();if(!code)return;const now=Date.now();
+function handleScan(raw,source,format){const code=String(raw||'').trim();if(!code)return;const now=Date.now();
  if(source==='camera'){if(code===cam.lastCode&&now-cam.lastAt<2500)return;cam.lastCode=code;cam.lastAt=now;cam.coolP=performance.now()+1500}
- const p=lookup(code);history.unshift({code,pid:p?p.id:null,ts:now,source});history=history.slice(0,12);
+ const p=lookup(code);history.unshift({code,pid:p?p.id:null,ts:now,source,format:format||null});history=history.slice(0,12);
  ui.result={code,pid:p?p.id:null,source,ts:now};save();renderResult(true);renderHistory();flashVP(!!p);beep(p?'ok':'miss');
  if(cam.on){clearTimeout(statusTimer);setStatus(p?'ok':'err',p?'Товар распознан ✓':'Код не привязан');statusTimer=setTimeout(()=>{if(cam.on)setStatus('run','Ищу QR-код…')},1500)}}
 function renderResult(anim){const box=$('#result'),r=ui.result;
@@ -828,8 +830,8 @@ function updateLock(){document.body.classList.toggle('locked',!!ui.drawer||!!ui.
 function openDrawer(){ui.lastFocus=document.activeElement;backdrop.classList.add('open');drawer.classList.add('open');updateLock();setTimeout(()=>{const f=drawer.querySelector('input,button.btn');if(f)f.focus()},90)}
 function closeDrawer(){if(!ui.drawer)return;ui.drawer=null;ui.form=null;ui.pendingBind=null;backdrop.classList.remove('open');drawer.classList.remove('open');updateLock();if(ui.lastFocus&&ui.lastFocus.isConnected)ui.lastFocus.focus()}
 backdrop.addEventListener('click',closeDrawer);
-function codeItemHtml(c,i,ctx){const[o,t]=ORIGIN[c.src]||ORIGIN.manual;const can=!!qrMatrix(c.v);
- return`<div class="code-item" data-ci="${i}"><div class="ci-qr">${can?qrSVG(c.v,44):icon('link',16)}</div><div class="ci-main"><div class="ci-val" title="${esc(c.v)}">${esc(c.v)}</div><span class="origin ${o}">${t}</span></div><div class="ci-acts"><button type="button" class="icon-btn sm" data-${ctx}act="copy" data-ci="${i}" title="Копировать">${icon('copy',13)}</button>${ctx==='c'&&i>0?`<button type="button" class="icon-btn sm" data-cact="remove" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}${ctx==='d'?`<button type="button" class="icon-btn sm" data-dact="cpng" data-ci="${i}" title="Скачать PNG">${icon('download',13)}</button>${i>0?`<button type="button" class="icon-btn sm" data-dact="crem" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}`:''}</div></div>`}
+function codeItemHtml(c,i,ctx){const[o,t]=ORIGIN[c.src]||ORIGIN.manual;const can=!!qrMatrix(c.v),bar=c.type==='barcode'||c.format?barcodeSVG(c.v,c.format):null;
+ return`<div class="code-item" data-ci="${i}"><div class="ci-qr">${bar|| (can?qrSVG(c.v,44):icon('link',16))}</div><div class="ci-main"><div class="ci-val" title="${esc(c.v)}">${esc(c.v)}</div><span class="origin ${o}">${t}</span></div><div class="ci-acts"><button type="button" class="icon-btn sm" data-${ctx}act="copy" data-ci="${i}" title="Копировать">${icon('copy',13)}</button>${ctx==='c'&&i>0?`<button type="button" class="icon-btn sm" data-cact="remove" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}${ctx==='d'?`<button type="button" class="icon-btn sm" data-dact="cpng" data-ci="${i}" title="Скачать PNG">${icon('download',13)}</button>${i>0?`<button type="button" class="icon-btn sm" data-dact="crem" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}`:''}</div></div>`}
 function openDetail(id){const p=byId(id);if(!p)return;ui.drawer={mode:'detail',id};drawer.classList.remove('mode-edit');const rv=renderable(p);
  drawer.innerHTML=`<div class="drawer-head"><div><div class="dh-title">Карточка товара</div><div class="dh-sub">${p.codes.length} QR привязано · распознается любой из них</div></div><button type="button" class="icon-btn" data-dact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
  <div class="drawer-body" style="--acc:${p.acc}">
@@ -861,10 +863,11 @@ function openEditor(id,prefillCode){const p=id?byId(id):null;if(id&&!p)return;
   <div class="f-row2"><div class="f-group"><label class="f-label" for="f-price">Цена, Br</label><input class="f-input" id="f-price" inputmode="decimal" value="${p?String(p.price).replace('.',','):''}" placeholder="0,00"></div><div class="f-group"><label class="f-label" for="f-qty">Количество</label><input class="f-input" id="f-qty" type="number" min="0" step="1" value="${p?p.qty:'1'}"></div></div>
   <div class="f-row2"><div class="f-group"><label class="f-label" for="f-cat">Категория</label><input class="f-input" id="f-cat" list="catlist" maxlength="30" value="${esc(p?p.cat:'')}" placeholder="Электроника…" autocomplete="off"><datalist id="catlist">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div class="f-group"><label class="f-label" for="f-sku">Артикул</label><input class="f-input" id="f-sku" maxlength="20" value="${esc(p?p.sku:'')}" placeholder="Необязательно" autocomplete="off"></div></div>
   <div class="bind-box">
-   <div class="bind-title">${icon('scan',17)}QR-коды товара</div>
-   <p class="bind-sub">Поднесите любой QR с упаковки — содержимое запомнится. Можно несколько: распознается любой.</p>
+   <div class="bind-title">${icon('scan',17)}QR-коды и штрихкоды товара</div>
+   <p class="bind-sub">Сканируйте QR или штрихкод с упаковки. Можно привязать несколько кодов одного товара.</p>
    <div class="codes-list" id="codesList"></div>
-   <div class="bind-acts"><button type="button" class="btn scan" data-dact="bindscan">${icon('video',17)}Сканировать QR с товара</button><button type="button" class="btn ghost" data-dact="gen">${icon('dice',16)}Сгенерировать свой</button></div>
+   <div class="bind-acts"><button type="button" class="btn scan" data-dact="bindscan">${icon('video',17)}Сканировать код</button><button type="button" class="btn ghost" data-dact="gen">${icon('dice',16)}Свой QR</button></div>
+   <div class="manual-add" style="margin-top:8px"><select id="f-barformat" class="f-input" style="max-width:118px"><option value="CODE128">Code 128</option><option value="EAN13">EAN-13</option><option value="EAN8">EAN-8</option><option value="UPC">UPC-A</option></select><input id="f-barvalue" maxlength="80" placeholder="Номер для штрихкода"><button type="button" class="btn ghost sm" data-dact="genbar">Создать</button></div>
    <div class="manual-add"><input id="f-manualcode" maxlength="2048" placeholder="или вставьте содержимое QR вручную" spellcheck="false" autocomplete="off"><button type="button" class="btn ghost sm" data-dact="manualadd">Добавить</button></div>
    <span class="f-hint" id="codesHint"></span>
   </div>
@@ -880,10 +883,10 @@ function renderCodesList(newLast){const box=$('#codesList');if(!box||!ui.form)re
  box.innerHTML=cs.length?cs.map((c,i)=>codeItemHtml(c,i,'c')).join(''):'<div class="codes-empty">Кодов пока нет. Отсканируйте QR с товара или сгенерируйте встроенный.<br>Если сохранить без кода — создадим встроенный автоматически.</div>';
  if(newLast&&box.lastElementChild)box.lastElementChild.classList.add('new');
  const h=$('#codesHint');if(h){h.className='f-hint'+(cs.length?' ok':'');h.textContent=cs.length?`Привязано кодов: ${cs.length} — сканер узнает товар по любому из них`:'Без привязанного кода товар не будет распознаваться при сканировании'}}
-function formAddCode(v,src){v=String(v||'').trim();if(!v)return false;
+function formAddCode(v,src,type,format){v=String(v||'').trim();if(!v)return false;
  if(ui.form.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){toast('Этот код уже в списке товара','warn');return false}
  const other=codeOwner(v,ui.drawer.id);if(other){toast(`Код уже привязан к «${other.name}» — уберите его там или используйте другой`,'warn');return false}
- ui.form.codes.push({v,src,ts:Date.now()});renderCodesList(true);beep('save');return true}
+ ui.form.codes.push({v,src,ts:Date.now(),...(type?{type}:{}),...(format?{format}:{})});renderCodesList(true);beep('save');return true}
 drawer.addEventListener('keydown',e=>{if(e.target.id==='f-manualcode'&&e.key==='Enter'){e.preventDefault();const v=e.target.value;if(formAddCode(v,'manual'))e.target.value=''}});
 drawer.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();saveForm()});
 drawer.addEventListener('click',e=>{
@@ -896,6 +899,7 @@ drawer.addEventListener('click',e=>{
  if(act==='close')closeDrawer();
  else if(act==='bindscan'){if(ui.drawer.mode==='edit')openBind({mode:'form'});else if(p)openBind({mode:'product',id:p.id})}
  else if(act==='gen'&&ui.form)formAddCode(genCode(),'gen');
+ else if(act==='genbar'&&ui.form){const inp=$('#f-barvalue'),fmt=$('#f-barformat').value,v=inp.value.trim();if(!v){toast('Введите номер для штрихкода','warn');inp.focus()}else if(!barcodeSVG(v,fmt))toast('Номер не подходит для выбранного формата штрихкода','warn');else if(formAddCode(v,'gen','barcode',fmt))inp.value=''}
  else if(act==='manualadd'&&ui.form){const inp=$('#f-manualcode');if(inp&&formAddCode(inp.value,'manual'))inp.value=''}
  else if(act==='edit'&&p)openEditor(p.id);
  else if(act==='del'&&p)removeProducts([p.id]);
@@ -942,7 +946,7 @@ function openBind(target){stopCamera();bind.target=target;const p=target.mode===
   <button type="button" class="btn ghost block" data-mact="close">Отмена</button>
  </div></div>`;
  openModal('bind');sizeBfx();startBind();
- $('#bfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;decodeImageFile(f,v=>{if(v)bindCapture(v,'scan');else{bShowMsg('warn','QR не найден на фото','Попробуйте другое фото или введите код вручную');beep('miss')}})});
+ $('#bfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;decodeImageFile(f,(v,fmt)=>{if(v)bindCapture(v,'scan',fmt);else{bShowMsg('warn','Код не найден на фото','Попробуйте другое фото или введите код вручную');beep('miss')}})});
  $('#bmanualForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#bmanual').value.trim();if(v){bindCapture(v,'manual');$('#bmanual').value=''}})}
 async function startBind(deviceId){const v=$('#bcam');if(!v)return;
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){bStatus('err','Камера недоступна');const off=$('#bvp .cam-off');if(off){off.querySelector('b').textContent='Камера недоступна';off.querySelector('span').textContent='Используйте фото или ручной ввод'}return}
@@ -964,23 +968,22 @@ function bindTick(t){bind.raf=null;const cv=$('#bfx'),v=$('#bcam');if(!cv||!v||!
   const cw=Math.min(bind.decN%5===0?1280:640,v.videoWidth),ch=Math.round(v.videoHeight*cw/v.videoWidth);
   if(bCap.width!==cw||bCap.height!==ch){bCap.width=cw;bCap.height=ch}
   bCapCtx.drawImage(v,0,0,cw,ch);
-  try{const img=bCapCtx.getImageData(0,0,cw,ch),res=window.jsQR?jsQR(img.data,cw,ch,{inversionAttempts:'attemptBoth'}):null;
-   if(res&&res.data){const now=Date.now();if(res.data!==bind.lastCode||now-bind.lastAt>2500){bind.lastCode=res.data;bind.lastAt=now;const L=res.location;bind.corners={pts:[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner],until:t+900};bindCapture(res.data,'scan')}}}catch(e){}}
+  try{const res=decodeAny(bCap);if(res&&res.data){const now=Date.now();if(res.data!==bind.lastCode||now-bind.lastAt>2500){bind.lastCode=res.data;bind.lastAt=now;if(res.location){const L=res.location;bind.corners={pts:[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner],until:t+900}}bindCapture(res.data,'scan',res.format)}}}catch(e){}}
  if(bind.on||bind.corners)ensureBindLoop()}
 function bShowMsg(kind,title,val,withBtn){const box=$('#bmsg');if(!box)return;clearTimeout(bind.msgT);
  box.innerHTML=`<div class="bind-msg ${kind}">${icon(kind==='ok'?'check':'alert',18)}<div style="flex:1;min-width:0"><b>${esc(title)}</b>${val?`<div class="val">${esc(val)}</div>`:''}${withBtn?`<button type="button" class="btn ghost sm" data-mact="msgok">Понятно, сканирую дальше</button>`:''}</div></div>`;
  if(!withBtn&&kind==='warn')bind.msgT=setTimeout(()=>{if(box.firstChild)box.innerHTML=''},4500)}
-function bindCapture(raw,src){const v=String(raw||'').trim();if(!v||!bind.target)return;
+function bindCapture(raw,src,format){const v=String(raw||'').trim();if(!v||!bind.target)return;
  const tgt=bind.target;
  if(tgt.mode==='form'){if(!ui.form){closeModal();return}
   if(ui.form.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){bShowMsg('warn','Этот код уже привязан к товару',v,true);beep('miss');return}
   const other=codeOwner(v,ui.drawer?ui.drawer.id:null);if(other){bShowMsg('warn',`Код уже у «${other.name}»`,v,true);beep('miss');return}
-  ui.form.codes.push({v,src,ts:Date.now()});renderCodesList(true);beep('ok');bStatus('ok','Код запомнен ✓');bShowMsg('ok','QR запомнен и привязан',v);
+  ui.form.codes.push({v,src,ts:Date.now(),...(format?{type:format==='QR_CODE'?'qr':'barcode',format}:{})});renderCodesList(true);beep('ok');bStatus('ok','Код запомнен ✓');bShowMsg('ok','QR запомнен и привязан',v);
   const vp=$('#bvp');if(vp)vp.classList.add('flash-ok');clearTimeout(bind.closeT);bind.closeT=setTimeout(closeModal,750)}
  else{const p=byId(tgt.id);if(!p){closeModal();return}
   if(p.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){bShowMsg('warn','Этот код уже у этого товара',v,true);beep('miss');return}
   const other=codeOwner(v,p.id);if(other){bShowMsg('warn',`Код уже у «${other.name}»`,v,true);beep('miss');return}
-  p.codes.push({v,src,ts:Date.now()});save();afterBind(v,p);renderAll({flashId:p.id});if(ui.drawer&&ui.drawer.mode==='detail'&&ui.drawer.id===p.id)openDetail(p.id);
+  p.codes.push({v,src,ts:Date.now(),...(format?{type:format==='QR_CODE'?'qr':'barcode',format}:{})});save();afterBind(v,p);renderAll({flashId:p.id});if(ui.drawer&&ui.drawer.mode==='detail'&&ui.drawer.id===p.id)openDetail(p.id);
   beep('ok');bStatus('ok','Код привязан ✓');bShowMsg('ok',`Привязано к «${p.name}»`,v);const vp=$('#bvp');if(vp)vp.classList.add('flash-ok');
   clearTimeout(bind.closeT);bind.closeT=setTimeout(()=>{closeModal();toast(`QR привязан к «${p.name}» — теперь сканер его пробивает`,'ok')},750)}}
 modal.addEventListener('click',e=>{const b=e.target.closest('[data-mact]');if(b){const a=b.dataset.mact;
@@ -1031,10 +1034,12 @@ document.addEventListener('keydown',e=>{
 /* ---------- инициализация ---------- */
 function renderAll(opts={}){$('#tabScan').innerHTML=icon('scan',16)+'Сканер';$('#tabCat').innerHTML=icon('grid',16)+'Каталог <span class="tab-badge">'+products.length+'</span>';
  renderSound();renderCamBtn();renderDemo();renderStats();renderChips();renderGrid(opts);renderHistory();renderResult(false);$('#exportBtn').disabled=!products.length}
-function ensureLibs(){let tries=0;const check=()=>{if(window.qrcode&&window.jsQR){$('#libwarn').hidden=true;renderAll();if(ui.drawer&&ui.drawer.mode==='detail')openDetail(ui.drawer.id);if(ui.form)renderCodesList();return}if(tries++>12){$('#libwarn').hidden=false;return}setTimeout(check,500)};
+function ensureLibs(){let tries=0;const check=()=>{if(window.qrcode&&window.jsQR&&window.ZXing&&window.JsBarcode){$('#libwarn').hidden=true;renderAll();if(ui.drawer&&ui.drawer.mode==='detail')openDetail(ui.drawer.id);if(ui.form)renderCodesList();return}if(tries++>12){$('#libwarn').hidden=false;return}setTimeout(check,500)};
  const inject=src=>{const s=document.createElement('script');s.src=src;document.body.appendChild(s)};
  if(!window.qrcode)inject('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
- if(!window.jsQR)inject('https://unpkg.com/jsqr@1.4.0/dist/jsQR.js');check()}
+ if(!window.jsQR)inject('https://unpkg.com/jsqr@1.4.0/dist/jsQR.js');
+ if(!window.ZXing)inject('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+ if(!window.JsBarcode)inject('https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js');check()}
 (async()=>{try{if(!storageOk)setStoreStatus('Подключение · локальное хранилище недоступно',true);await bootCloud()}catch(err){console.error('КьюарКод cloud init:',err);cloudReady=false;setStoreStatus('Облако недоступно · локальная копия',true);toast('Облачная база пока недоступна: '+(err.message||'ошибка')+'. Работаем с локальной копией.','warn')}try{$('#sort').value=prefs.sort;renderAll();switchView(location.hash==='#catalog'?'catalog':'scan',true);sizeFx();ensureLibs();save();if(!prefs.welcomed){prefs.welcomed=true;save();setTimeout(()=>toast('Создайте товар и нажмите «Сканировать QR» — запомнится любой код с упаковки','info'),700)}}catch(err){$('#libwarn').hidden=false;$('#libwarn').textContent='⚠ Ошибка инициализации: '+err.message}})();
 })();
 </script>
