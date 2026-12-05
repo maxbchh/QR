@@ -666,6 +666,7 @@ function dl(blob,name){const a=document.createElement('a');a.href=URL.createObje
 const fname=v=>(v.replace(/^https?:\/\//,'').replace(/[^\w\-]+/g,'_').slice(0,40)||'qr');
 function dlPNG(v){qrPNG(v,720,b=>{if(!b){toast('Этот код слишком длинный для отрисовки — распознавание всё равно работает','warn');return}dl(b,fname(v)+'.png');toast('PNG сохранён','ok')})}
 function dlSVG(v){if(!qrMatrix(v)){toast('Этот код слишком длинный для отрисовки','warn');return}dl(new Blob([qrSVG(v,720)],{type:'image/svg+xml'}),fname(v)+'.svg');toast('SVG сохранён','ok')}
+function dlBarcode(v,format){const svg=barcodeSVG(v,format);if(!svg){toast('Не удалось создать штрихкод для этого номера','warn');return}dl(new Blob([svg],{type:'image/svg+xml'}),fname(v)+'-barcode.svg');toast('Штрихкод SVG сохранён','ok')}
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Скопировано','ok')}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(msg||'Скопировано','ok')}catch(e2){toast('Не удалось скопировать','warn')}ta.remove()}}
 function renderable(p){const c=p.codes.find(c=>c.type!=='barcode'&&!c.format&&qrMatrix(c.v));return c?c.v:null}
 function miniQr(p,size){const v=renderable(p);return v?qrSVG(v,size):icon('link',Math.round(size*.4))}
@@ -831,12 +832,12 @@ function openDrawer(){ui.lastFocus=document.activeElement;backdrop.classList.add
 function closeDrawer(){if(!ui.drawer)return;ui.drawer=null;ui.form=null;ui.pendingBind=null;backdrop.classList.remove('open');drawer.classList.remove('open');updateLock();if(ui.lastFocus&&ui.lastFocus.isConnected)ui.lastFocus.focus()}
 backdrop.addEventListener('click',closeDrawer);
 function codeItemHtml(c,i,ctx){const[o,t]=ORIGIN[c.src]||ORIGIN.manual;const can=!!qrMatrix(c.v),bar=c.type==='barcode'?barcodeSVG(c.v,c.format):null;
- return`<div class="code-item" data-ci="${i}"><div class="ci-qr">${bar|| (can?qrSVG(c.v,44):icon('link',16))}</div><div class="ci-main"><div class="ci-val" title="${esc(c.v)}">${esc(c.v)}</div><span class="origin ${o}">${t}</span></div><div class="ci-acts"><button type="button" class="icon-btn sm" data-${ctx}act="copy" data-ci="${i}" title="Копировать">${icon('copy',13)}</button>${ctx==='c'&&i>0?`<button type="button" class="icon-btn sm" data-cact="remove" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}${ctx==='d'?`<button type="button" class="icon-btn sm" data-dact="cpng" data-ci="${i}" title="Скачать PNG">${icon('download',13)}</button>${i>0?`<button type="button" class="icon-btn sm" data-dact="crem" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}`:''}</div></div>`}
-function openDetail(id){const p=byId(id);if(!p)return;ui.drawer={mode:'detail',id};drawer.classList.remove('mode-edit');const rv=renderable(p);
+ return`<div class="code-item" data-ci="${i}"><div class="ci-qr">${bar|| (can?qrSVG(c.v,44):icon('link',16))}</div><div class="ci-main"><div class="ci-val" title="${esc(c.v)}">${esc(c.v)}</div><span class="origin ${o}">${t}</span></div><div class="ci-acts"><button type="button" class="icon-btn sm" data-${ctx}act="copy" data-ci="${i}" title="Копировать">${icon('copy',13)}</button>${ctx==='c'&&i>0?`<button type="button" class="icon-btn sm" data-cact="remove" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}${ctx==='d'?`<button type="button" class="icon-btn sm" data-dact="cpng" data-ci="${i}" title="Скачать код">${icon('download',13)}</button>${i>0?`<button type="button" class="icon-btn sm" data-dact="crem" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}`:''}</div></div>`}
+function openDetail(id){const p=byId(id);if(!p)return;ui.drawer={mode:'detail',id};drawer.classList.remove('mode-edit');const rv=renderable(p),bc=p.codes.find(c=>c.type==='barcode');
  drawer.innerHTML=`<div class="drawer-head"><div><div class="dh-title">Карточка товара</div><div class="dh-sub">${p.codes.length} QR привязано · распознается любой из них</div></div><button type="button" class="icon-btn" data-dact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
  <div class="drawer-body" style="--acc:${p.acc}">
   <div class="d-hero"><div class="d-emoji">${esc(p.emoji)}</div><div><div class="d-name">${esc(p.name)}</div><span class="d-cat">${esc(p.cat)}</span></div></div>
-  <div class="qr-paper">${rv?qrSVG(rv,240):`<div class="qr-fallback">${esc(trunc(primary(p),160))}</div>`}<div class="qr-cap">${esc(trunc(rv||primary(p),44))}</div><div class="qr-hint">${rv?'этот QR можно печатать и сканировать':'код слишком длинный для отрисовки, но распознаётся'}</div></div>
+  <div class="qr-paper">${rv?qrSVG(rv,240):(bc?(barcodeSVG(bc.v,bc.format)||`<div class="qr-fallback">${esc(trunc(bc.v,160))}</div>`):`<div class="qr-fallback">${esc(trunc(primary(p),160))}</div>`)}<div class="qr-cap">${esc(trunc(rv||primary(p),44))}</div><div class="qr-hint">${rv?'этот QR можно печатать и сканировать':'код слишком длинный для отрисовки, но распознаётся'}</div></div>
   <div class="d-rows">
    <div class="d-row"><span class="lbl">Цена</span><span class="val d-price">${money(p.price)}</span></div>
    <div class="d-row"><span class="lbl">Остаток</span><span class="val">${badgeHtml(p)}<span class="stepper"><button type="button" data-dact="dec">${icon('minus',14)}</button><b data-dqty>${p.qty}</b><button type="button" data-dact="inc">${icon('plus',14)}</button></span></span></div>
@@ -906,7 +907,7 @@ drawer.addEventListener('click',e=>{
  else if(act==='copy'&&p)copyText(primary(p),'Код скопирован');
  else if(act==='png'&&p)dlPNG(renderable(p)||primary(p));
  else if(act==='svg'&&p)dlSVG(renderable(p)||primary(p));
- else if(act==='cpng'&&p){const c=p.codes[+b.dataset.ci];if(c)dlPNG(c.v)}
+ else if(act==='cpng'&&p){const c=p.codes[+b.dataset.ci];if(c){if(c.type==='barcode')dlBarcode(c.v,c.format);else dlPNG(c.v)}}
  else if(act==='crem'&&p){const i=+b.dataset.ci,c=p.codes[i];if(!c||p.codes.length<2)return;p.codes.splice(i,1);save();renderAll();openDetail(p.id);toast('Код отвязан','err',{label:'Отменить',fn:()=>{const pp=byId(p.id);if(pp){pp.codes.splice(Math.min(i,pp.codes.length),0,c);save();renderAll();if(ui.drawer&&ui.drawer.id===p.id)openDetail(p.id)}}})}
  else if(act==='inc'&&p)patchQty(p.id,1);else if(act==='dec'&&p)patchQty(p.id,-1)});
 function saveForm(){const g=id=>drawer.querySelector('#'+id);
