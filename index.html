@@ -535,7 +535,7 @@ footer{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 20px
 </main>
 
 <footer>
-  <span><span class="store-dot" id="storeDot"></span>КьюарКод · данные хранятся локально в вашем браузере</span>
+  <span><span class="store-dot" id="storeDot"></span><span id="storeLabel">КьюарКод · подключение облачного хранилища…</span></span>
   <span>распознаётся любой QR: ссылка, номер, текст — всё привязывается</span>
 </footer>
 
@@ -546,6 +546,7 @@ footer{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 20px
 <div id="toasts"></div>
 <noscript><div style="position:fixed;inset:0;background:#070A11;color:#EEF3E6;display:flex;align-items:center;justify-content:center;z-index:99;padding:20px;text-align:center">Для работы КьюарКода включите JavaScript.</div></noscript>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
@@ -598,6 +599,7 @@ function seed(){const now=Date.now(),d=n=>now-n*864e5;return[
  {id:uid(),name:'Шоколад «Дрифт» 72%, 90 г',cat:'Продукты',price:6.4,qty:0,sku:'CH-072',emoji:'🍫',acc:ACCENTS[5],desc:'Горький шоколад из эквадорского какао. Ждём поставку.',createdAt:d(1),codes:[{v:'KK-BEAD42',src:'gen',ts:d(1)}]}
 ]}
 let products=[],history=[],prefs={cat:'all',sort:'new',low:false,muted:false,welcomed:false};
+let cloudClient=null,cloudChannel=null,cloudReady=false,cloudSaveTimer=null,cloudSaving=false,cloudPending=false,lastCloudUpdatedAt=null;
 function normalize(){products.forEach(p=>{
  if(!Array.isArray(p.codes))p.codes=p.code?[{v:String(p.code),src:'gen',ts:p.createdAt||Date.now()}]:[];
  delete p.code;p.codes=p.codes.filter(c=>c&&c.v).map(c=>({v:String(c.v),src:c.src||'manual',ts:c.ts||Date.now()}));
@@ -609,7 +611,12 @@ if(storageOk){try{
  const pr=JSON.parse(localStorage.getItem('kuarkod:prefs')||'null');if(pr)prefs={...prefs,...pr};
 }catch(e){products=seed()}}else products=seed();
 normalize();
-function save(){if(!storageOk)return;try{localStorage.setItem('kuarkod:data',JSON.stringify({products,history}));localStorage.setItem('kuarkod:prefs',JSON.stringify(prefs))}catch(e){storageOk=false;$('#storeDot').classList.add('bad');toast('Хранилище недоступно — данные не сохранятся после перезагрузки','warn')}}
+function setStoreStatus(label,bad=false){const dot=$('#storeDot'),text=$('#storeLabel');if(dot)dot.classList.toggle('bad',!!bad);if(text)text.textContent=label}
+function writeLocal(){if(!storageOk)return;try{localStorage.setItem('kuarkod:data',JSON.stringify({products,history}));localStorage.setItem('kuarkod:prefs',JSON.stringify(prefs))}catch(e){storageOk=false;setStoreStatus('Локальное хранилище недоступно',true)}}
+function applyCloudState(row){products=Array.isArray(row.products)?row.products:[];history=Array.isArray(row.history)?row.history:[];prefs={cat:'all',sort:'new',low:false,muted:false,welcomed:false,...(row.prefs||{})};normalize();lastCloudUpdatedAt=row.updated_at||null;writeLocal();const sort=$('#sort');if(sort)sort.value=prefs.sort}
+async function persistCloud(){if(!cloudReady||!cloudClient)return;if(cloudSaving){cloudPending=true;return}cloudSaving=true;const snapshot={id:'main',products,history,prefs,updated_at:new Date().toISOString()};try{const {error}=await cloudClient.from('kuarkod_state').upsert(snapshot,{onConflict:'id'});if(error)throw error;lastCloudUpdatedAt=snapshot.updated_at;setStoreStatus('Облако Кондуктора · синхронизировано')}catch(e){console.error('КьюарКод cloud save:',e);setStoreStatus('Ошибка облачного сохранения',true);toast('Не удалось сохранить данные в облако: '+(e.message||'ошибка'),'warn')}finally{cloudSaving=false;if(cloudPending){cloudPending=false;persistCloud()}}}
+function save(){writeLocal();if(!cloudReady)return;clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>persistCloud(),300)}
+async function bootCloud(){if(!window.supabase)throw new Error('Supabase SDK не загрузился');cloudClient=window.supabase.createClient('https://yycaxmfljqzfkjukplkz.supabase.co','sb_publishable_Ur6yP5_7LQ-9DGmriBJIpw_zIWJiM7T',{auth:{persistSession:false}});const {data,error}=await cloudClient.from('kuarkod_state').select('*').eq('id','main').maybeSingle();if(error)throw error;cloudReady=true;if(data){applyCloudState(data)}else{await persistCloud()}cloudChannel=cloudClient.channel('kuarkod-shared-state').on('postgres_changes',{event:'*',schema:'public',table:'kuarkod_state'},payload=>{const row=payload.new;if(!row||row.id!=='main'||row.updated_at===lastCloudUpdatedAt)return;applyCloudState(row);renderAll();setStoreStatus('Облако Кондуктора · получены изменения')}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setStoreStatus('Облачная синхронизация прервана',true)});setStoreStatus('Облако Кондуктора · синхронизировано')}
 const ui={view:'scan',q:'',result:null,drawer:null,form:null,modal:null,lastFocus:null,lastFocusM:null,pendingBind:null};
 const sel=new Set();
 const byId=id=>products.find(p=>p.id===id);
@@ -1028,11 +1035,7 @@ function ensureLibs(){let tries=0;const check=()=>{if(window.qrcode&&window.jsQR
  const inject=src=>{const s=document.createElement('script');s.src=src;document.body.appendChild(s)};
  if(!window.qrcode)inject('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
  if(!window.jsQR)inject('https://unpkg.com/jsqr@1.4.0/dist/jsQR.js');check()}
-try{
- if(!storageOk)$('#storeDot').classList.add('bad');
- $('#sort').value=prefs.sort;renderAll();switchView(location.hash==='#catalog'?'catalog':'scan',true);sizeFx();ensureLibs();save();
- if(!prefs.welcomed){prefs.welcomed=true;save();setTimeout(()=>toast('Создайте товар и нажмите «Сканировать QR» — запомнится любой код с упаковки','info'),700)}
-}catch(err){$('#libwarn').hidden=false;$('#libwarn').textContent='⚠ Ошибка инициализации: '+err.message}
+(async()=>{try{if(!storageOk)setStoreStatus('Подключение · локальное хранилище недоступно',true);await bootCloud()}catch(err){console.error('КьюарКод cloud init:',err);cloudReady=false;setStoreStatus('Облако недоступно · локальная копия',true);toast('Облачная база пока недоступна: '+(err.message||'ошибка')+'. Работаем с локальной копией.','warn')}try{$('#sort').value=prefs.sort;renderAll();switchView(location.hash==='#catalog'?'catalog':'scan',true);sizeFx();ensureLibs();save();if(!prefs.welcomed){prefs.welcomed=true;save();setTimeout(()=>toast('Создайте товар и нажмите «Сканировать QR» — запомнится любой код с упаковки','info'),700)}}catch(err){$('#libwarn').hidden=false;$('#libwarn').textContent='⚠ Ошибка инициализации: '+err.message}})();
 })();
 </script>
 </body>
