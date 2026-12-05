@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#070A11">
+<meta name="description" content="КьюарКод — создайте товар, привяжите к нему любой QR-код с упаковки, и сканер будет пробивать его как ваш продукт.">
+<title>КьюарКод — сканер товаров и привязка любых QR</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='2' width='7' height='7' rx='1.6' fill='%23C9F73A'/%3E%3Crect x='15' y='2' width='7' height='7' rx='1.6' fill='%2341DBFF'/%3E%3Crect x='2' y='15' width='7' height='7' rx='1.6' fill='%23FF4FA3'/%3E%3Crect x='15' y='15' width='3' height='3' fill='%23EEF3E6'/%3E%3Crect x='19' y='19' width='3' height='3' fill='%23EEF3E6'/%3E%3Crect x='15' y='19' width='3' height='3' fill='%23C9F73A'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#070A11;--bg2:#0B0F18;--s1:#111726;--s2:#161E30;--s3:#1D2740;
+  --line:#22304B;--lineL:rgba(201,247,58,.16);
+  --tx:#EEF3E6;--mut:#95A0B5;--dim:#5D6880;
+  --lime:#C9F73A;--lime2:#E4FF7A;--cyan:#41DBFF;--mag:#FF4FA3;--vio:#9D7BFF;
+  --amb:#FFB224;--red:#FF5D5D;--grn:#3BE9A0;
+  --ink:#0A0E14;--paper:#F5F1E4;
+  --fd:'Unbounded',system-ui,sans-serif;--fb:'Manrope',system-ui,sans-serif;--fm:'JetBrains Mono',ui-monospace,monospace;
+  --r:18px;--head:64px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg);scrollbar-width:thin;scrollbar-color:#3a4c2a var(--bg2)}
+::-webkit-scrollbar{width:10px;height:8px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#8fb32c,#2e9dbd);border-radius:8px;border:2px solid var(--bg2)}
+::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,var(--lime),var(--cyan))}
+::selection{background:var(--lime);color:var(--ink)}
+body{font-family:var(--fb);background:var(--bg);color:var(--tx);font-size:15px;line-height:1.5;min-height:100vh;overflow-x:hidden}
+body.locked{overflow:hidden}
+button{font-family:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:14px;color:var(--tx)}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px;border-radius:6px}
+.mono{font-family:var(--fm)}
+.ic{flex:none;display:block}
+
+.bg-mesh,.bg-grid,.bg-grain,.blob{position:fixed;inset:0;pointer-events:none;z-index:0}
+.bg-mesh{background:radial-gradient(640px 420px at 10% -6%,rgba(201,247,58,.11),transparent 62%),radial-gradient(760px 520px at 102% 10%,rgba(65,219,255,.09),transparent 62%),radial-gradient(720px 620px at 46% 112%,rgba(255,79,163,.08),transparent 62%)}
+.bg-grid{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56'%3E%3Cg fill='%23ffffff' fill-opacity='0.028'%3E%3Crect x='4' y='4' width='9' height='9'/%3E%3Crect x='24' y='12' width='6' height='6'/%3E%3Crect x='40' y='4' width='7' height='7'/%3E%3Crect x='12' y='34' width='6' height='6'/%3E%3Crect x='32' y='30' width='11' height='11'/%3E%3Crect x='46' y='46' width='6' height='6'/%3E%3C/g%3E%3C/svg%3E");background-size:56px 56px}
+.bg-grain{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");opacity:.05;mix-blend-mode:overlay}
+.blob{width:480px;height:480px;border-radius:50%;filter:blur(95px);inset:auto}
+.b1{top:-140px;left:-120px;background:rgba(201,247,58,.10);animation:drift1 28s ease-in-out infinite alternate}
+.b2{top:20%;right:-160px;background:rgba(65,219,255,.08);animation:drift2 36s ease-in-out infinite alternate}
+.b3{bottom:-180px;left:34%;background:rgba(255,79,163,.07);animation:drift3 42s ease-in-out infinite alternate}
+@keyframes drift1{to{translate:70px 50px;scale:1.15}}
+@keyframes drift2{to{translate:-60px 80px;scale:1.1}}
+@keyframes drift3{to{translate:80px -60px;scale:1.2}}
+
+.top{position:fixed;top:0;left:0;right:0;z-index:50;height:var(--head);background:rgba(9,12,19,.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top-in{max-width:1240px;margin:0 auto;height:100%;padding:0 20px;display:flex;align-items:center;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{filter:drop-shadow(0 0 10px rgba(201,247,58,.35))}
+.brand-name{font-family:var(--fd);font-weight:800;font-size:19px;white-space:nowrap}
+.brand-name em{font-style:normal;color:var(--lime)}
+.brand-sub{display:block;font-size:9.5px;letter-spacing:2.4px;text-transform:uppercase;color:var(--dim);font-weight:700;margin-top:1px}
+.tabs{display:flex;gap:6px;margin-left:auto;background:var(--s1);border:1px solid var(--line);padding:4px;border-radius:13px}
+.tab{display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:9px;font-weight:700;font-size:13.5px;color:var(--mut);transition:.2s}
+.tab:hover{color:var(--tx)}
+.tab:active{scale:.96}
+.tab.active{background:linear-gradient(100deg,var(--lime),#B8F04D);color:var(--ink);box-shadow:0 4px 18px rgba(201,247,58,.25)}
+.tab-badge{font-family:var(--fm);font-size:11px;font-weight:700;background:rgba(201,247,58,.14);color:var(--lime);padding:1px 7px;border-radius:20px;min-width:22px;text-align:center}
+.tab.active .tab-badge{background:rgba(10,14,20,.16);color:var(--ink)}
+.tab-badge.pulse{animation:pulse .5s}
+@keyframes pulse{40%{scale:1.35}}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:11px;border:1px solid var(--line);background:var(--s1);color:var(--mut);transition:.2s}
+.icon-btn:hover{color:var(--lime);border-color:var(--lineL);box-shadow:0 0 14px rgba(201,247,58,.12)}
+.icon-btn:active{scale:.93}
+.icon-btn.off{color:var(--red)}
+.icon-btn.sm{width:30px;height:30px;border-radius:8px}
+
+main{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:calc(var(--head) + 26px) 20px 48px}
+.view{animation:viewIn .45s cubic-bezier(.22,.9,.3,1) both}
+@keyframes viewIn{from{opacity:0;translate:0 14px}to{opacity:1;translate:0 0}}
+.card{background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--line);border-radius:var(--r);box-shadow:0 14px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.04)}
+h1,h2{font-family:var(--fd);font-weight:700}
+h1{font-size:clamp(21px,3vw,28px)}
+h2{font-size:clamp(20px,2.6vw,26px)}
+.sub{color:var(--mut);font-size:13.5px;margin-top:4px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:13.5px;padding:11px 18px;border-radius:12px;border:1px solid transparent;transition:.2s;white-space:nowrap}
+.btn:active{scale:.96}
+.btn.primary{background:linear-gradient(100deg,var(--lime),var(--lime2),var(--lime));background-size:200% 100%;color:var(--ink);box-shadow:0 6px 22px rgba(201,247,58,.22)}
+.btn.primary:hover{background-position:90% 0;box-shadow:0 8px 28px rgba(201,247,58,.35)}
+.btn.scan{background:linear-gradient(100deg,var(--cyan),var(--grn),var(--cyan));background-size:200% 100%;color:var(--ink);box-shadow:0 6px 22px rgba(65,219,255,.25)}
+.btn.scan:hover{background-position:90% 0;box-shadow:0 8px 30px rgba(65,219,255,.4)}
+.btn.ghost{border-color:var(--line);background:var(--s1);color:var(--tx)}
+.btn.ghost:hover{border-color:var(--lineL);color:var(--lime)}
+.btn.soft{background:rgba(65,219,255,.1);color:var(--cyan);border-color:rgba(65,219,255,.25)}
+.btn.soft:hover{background:rgba(65,219,255,.18)}
+.btn.danger{background:rgba(255,93,93,.1);color:var(--red);border-color:rgba(255,93,93,.3)}
+.btn.danger:hover{background:rgba(255,93,93,.2)}
+.btn.sm{padding:7px 12px;font-size:12.5px;border-radius:9px}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+
+.scan-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(320px,.88fr);gap:20px;align-items:start}
+.scan-main{padding:20px}
+.scan-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.status-chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:7px 13px;border-radius:30px;border:1px solid var(--line);background:var(--bg2);color:var(--mut);white-space:nowrap}
+.status-chip .dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.status-chip.st-run{color:var(--lime);border-color:var(--lineL)}
+.status-chip.st-run .dot{background:var(--lime);animation:blink 1.1s infinite}
+.status-chip.st-wait{color:var(--amb)}.status-chip.st-wait .dot{background:var(--amb);animation:blink .7s infinite}
+.status-chip.st-ok{color:var(--grn);border-color:rgba(59,233,160,.3)}.status-chip.st-ok .dot{background:var(--grn)}
+.status-chip.st-err{color:var(--red);border-color:rgba(255,93,93,.3)}.status-chip.st-err .dot{background:var(--red)}
+@keyframes blink{50%{opacity:.25}}
+.viewport{position:relative;aspect-ratio:16/10.5;max-height:460px;border-radius:14px;overflow:hidden;background:#05070C;border:1px solid var(--line);transition:box-shadow .3s}
+.viewport.flash-ok{box-shadow:inset 0 0 0 3px var(--grn),inset 0 0 80px rgba(59,233,160,.25)}
+.viewport.flash-err{box-shadow:inset 0 0 0 3px var(--red),inset 0 0 80px rgba(255,93,93,.22)}
+.viewport video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.viewport.scanning video{display:block}
+.viewport canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.corner{position:absolute;width:26px;height:26px;border:3px solid var(--lime);opacity:.85;filter:drop-shadow(0 0 6px rgba(201,247,58,.5))}
+.c-tl{top:12px;left:12px;border-right:none;border-bottom:none;border-radius:8px 0 0 0}
+.c-tr{top:12px;right:12px;border-left:none;border-bottom:none;border-radius:0 8px 0 0}
+.c-bl{bottom:12px;left:12px;border-right:none;border-top:none;border-radius:0 0 0 8px}
+.c-br{bottom:12px;right:12px;border-left:none;border-top:none;border-radius:0 0 8px 0}
+.laser{position:absolute;left:7%;right:7%;height:2px;top:10%;display:none;background:linear-gradient(90deg,transparent,var(--lime) 25%,var(--cyan) 75%,transparent);box-shadow:0 0 16px 2px rgba(201,247,58,.55);border-radius:2px}
+.viewport.scanning .laser{display:block;animation:sweep 3s ease-in-out infinite}
+@keyframes sweep{0%,100%{top:9%}50%{top:89%}}
+.cam-off{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--dim);text-align:center;padding:20px;background:radial-gradient(400px 260px at 50% 45%,rgba(201,247,58,.05),transparent 70%)}
+.viewport.scanning .cam-off{display:none}
+.cam-off b{color:var(--mut);font-size:14.5px}
+.cam-off span{font-size:12.5px;max-width:300px}
+.scan-controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.manual-form{display:flex;gap:8px;flex:1;min-width:230px}
+.manual-form input{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-family:var(--fm);font-size:13px;transition:.2s}
+.manual-form input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(201,247,58,.12)}
+.manual-form input::placeholder{color:var(--dim);font-family:var(--fb)}
+.demo-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.demo-label{font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim)}
+.demo-chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:30px;border:1px solid var(--line);background:var(--bg2);color:var(--mut);transition:.2s;max-width:230px}
+.demo-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.demo-chip:hover{color:var(--lime);border-color:var(--lineL);translate:0 -1px}
+.demo-chip:active{scale:.95}
+.demo-chip.link{border-color:rgba(65,219,255,.35);color:var(--cyan)}
+.demo-chip.unknown{border-style:dashed;border-color:rgba(255,178,36,.4);color:var(--amb)}
+.steps-line{margin-top:14px;font-size:12.5px;color:var(--dim);line-height:1.7}
+.steps-line .n1{color:var(--lime)}.steps-line .n2{color:var(--cyan)}.steps-line .n3{color:var(--mag)}
+.scan-side{display:flex;flex-direction:column;gap:20px}
+
+.result-card{padding:18px;min-height:220px}
+.res-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;min-height:200px;border:1.5px dashed var(--line);border-radius:13px;color:var(--dim);padding:20px}
+.res-empty .ic{color:var(--lime);opacity:.55}
+.res-empty b{color:var(--mut);font-size:14px}
+.res-empty span{font-size:12.5px;max-width:290px}
+.res-pop{animation:popIn .38s cubic-bezier(.2,1.2,.3,1) both}
+@keyframes popIn{from{opacity:0;scale:.94;translate:0 10px}to{opacity:1;scale:1;translate:0 0}}
+.res-meta{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--dim);margin-bottom:12px;flex-wrap:wrap}
+.res-src{font-weight:800;letter-spacing:1px;text-transform:uppercase;padding:3px 9px;border-radius:20px;background:rgba(65,219,255,.1);color:var(--cyan)}
+.res-hero{display:flex;gap:13px;align-items:center}
+.res-emoji{width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;font-size:28px;border-radius:15px;background:color-mix(in srgb,var(--acc) 14%,transparent);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);box-shadow:0 0 22px color-mix(in srgb,var(--acc) 18%,transparent)}
+.res-name{font-family:var(--fd);font-weight:700;font-size:16.5px;line-height:1.3}
+.res-cat{font-size:12px;color:var(--mut);margin-top:3px}
+.res-grid{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:15px 0;flex-wrap:wrap}
+.res-price{font-family:var(--fd);font-weight:800;font-size:21px;color:var(--acc,var(--lime))}
+.res-code{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:9px 12px;font-family:var(--fm);font-size:12px;color:var(--mut);margin-bottom:13px}
+.res-code b{flex:1;min-width:0;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.res-code .lbl{font-family:var(--fb);font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--dim);flex:none}
+.res-actions{display:flex;gap:8px;flex-wrap:wrap}
+.res-unknown-code{font-family:var(--fm);font-size:14px;font-weight:700;color:var(--amb);background:rgba(255,178,36,.07);border:1px dashed rgba(255,178,36,.4);border-radius:11px;padding:12px;word-break:break-all;margin:12px 0;max-height:120px;overflow:auto}
+.res-note{font-size:12.5px;color:var(--mut);margin-bottom:13px}
+.res-title-miss{font-family:var(--fd);font-weight:700;font-size:15.5px;color:var(--amb);display:flex;align-items:center;gap:9px}
+
+.history-card{padding:18px}
+.hist-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.hist-head h3{font-family:var(--fd);font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+.hist-head .ic{color:var(--cyan)}
+.hist-list{display:flex;flex-direction:column;gap:6px;max-height:264px;overflow-y:auto;padding-right:4px}
+.hist-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid transparent;background:var(--bg2);text-align:left;transition:.15s;width:100%}
+.hist-item:hover{border-color:var(--lineL);translate:2px 0}
+.hist-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.hist-item.ok .hist-dot{background:var(--grn);box-shadow:0 0 8px rgba(59,233,160,.6)}
+.hist-item.miss .hist-dot{background:var(--red);box-shadow:0 0 8px rgba(255,93,93,.5)}
+.hist-name{flex:1;min-width:0;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-item.miss .hist-name{font-family:var(--fm);font-weight:600;color:var(--mut);font-size:12px}
+.hist-time{font-size:11px;color:var(--dim);flex:none}
+.hist-empty{font-size:12.5px;color:var(--dim);text-align:center;padding:18px 8px;border:1.5px dashed var(--line);border-radius:11px}
+
+.cat-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.cat-actions{display:flex;gap:9px;flex-wrap:wrap}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.stat-card{padding:15px 17px;display:flex;gap:13px;align-items:center;text-align:left;transition:.2s}
+.stat-ico{width:42px;height:42px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.sc-lime .stat-ico{background:rgba(201,247,58,.12);color:var(--lime)}
+.sc-cyan .stat-ico{background:rgba(65,219,255,.12);color:var(--cyan)}
+.sc-vio .stat-ico{background:rgba(157,123,255,.13);color:var(--vio)}
+.sc-amb .stat-ico{background:rgba(255,178,36,.12);color:var(--amb)}
+.stat-val{font-family:var(--fd);font-weight:800;font-size:20px;line-height:1.15;white-space:nowrap}
+.stat-val.pulse{animation:pulse .45s}
+.stat-lbl{font-size:11.5px;color:var(--mut);font-weight:600;margin-top:2px}
+button.stat-card{cursor:pointer}
+button.stat-card:hover{border-color:rgba(255,178,36,.45);translate:0 -2px}
+button.stat-card.active{border-color:var(--amb);box-shadow:0 0 0 1px var(--amb),0 8px 26px rgba(255,178,36,.15)}
+.catbar-card{grid-column:1/-1;padding:14px 17px}
+.catbar-title{font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+.catbar{display:flex;gap:3px;height:14px;border-radius:8px;overflow:hidden}
+.catseg{height:100%;border-radius:4px;min-width:6px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.catlegend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);font-weight:600}
+.leg-item i{width:9px;height:9px;border-radius:3px;flex:none}
+.leg-item b{color:var(--tx);font-family:var(--fm);font-size:11.5px}
+.toolbar{padding:14px 16px;margin-bottom:18px;display:flex;flex-direction:column;gap:11px}
+.tb-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.search-box{flex:1;min-width:210px;display:flex;align-items:center;gap:9px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:0 12px;transition:.2s}
+.search-box:focus-within{border-color:var(--lime);box-shadow:0 0 0 3px rgba(201,247,58,.1)}
+.search-box .ic{color:var(--dim)}
+.search-box input{flex:1;min-width:0;background:none;border:none;padding:11px 0;font-size:14px}
+.search-box input:focus{outline:none}
+.search-box input::placeholder{color:var(--dim)}
+.q-clear{color:var(--dim);display:flex;padding:4px;border-radius:6px}
+.q-clear:hover{color:var(--red)}
+.selall{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--mut);cursor:pointer;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--bg2);user-select:none}
+input[type=checkbox]{accent-color:var(--lime);width:16px;height:16px;cursor:pointer}
+.sort-box select{appearance:none;-webkit-appearance:none;background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23C9F73A' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center;border:1px solid var(--line);border-radius:11px;padding:10px 34px 10px 13px;font-weight:700;font-size:12.5px;cursor:pointer}
+.sort-box select:focus{outline:none;border-color:var(--lime)}
+.tb-row2{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:3px;max-width:100%}
+.chip{flex:none;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:30px;border:1px solid var(--line);background:var(--bg2);color:var(--mut);transition:.18s;display:inline-flex;gap:6px;align-items:center}
+.chip small{font-family:var(--fm);font-size:10.5px;opacity:.75}
+.chip:hover{color:var(--tx);border-color:var(--lineL)}
+.chip.active{background:var(--lime);color:var(--ink);border-color:transparent}
+.chip.low-on{background:rgba(255,178,36,.14);color:var(--amb);border-color:rgba(255,178,36,.45)}
+.bulk{display:flex;gap:8px;align-items:center;animation:popIn .25s both}
+.bulk b{font-size:12.5px;color:var(--cyan);font-family:var(--fm)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,258px),1fr));gap:15px}
+.grid.stagger .pcard{opacity:0}
+.grid.stagger .pcard.in{animation:cardIn .55s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(var(--i)*45ms)}
+@keyframes cardIn{from{opacity:0;translate:0 18px}to{opacity:1;translate:0 0}}
+.pcard{position:relative;padding:15px;display:flex;flex-direction:column;gap:12px;transition:transform .2s,border-color .2s,box-shadow .2s;overflow:hidden}
+.pcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--acc),transparent 75%)}
+.pcard:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:0 16px 40px rgba(0,0,0,.45),0 0 24px color-mix(in srgb,var(--acc) 10%,transparent)}
+.pcard.picked{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.pcard.flash{animation:flashCard 1.2s}
+@keyframes flashCard{0%,60%{box-shadow:0 0 0 2px var(--acc),0 0 34px color-mix(in srgb,var(--acc) 35%,transparent)}100%{box-shadow:0 14px 40px rgba(0,0,0,.35)}}
+.p-head{display:flex;gap:11px;align-items:flex-start}
+.ptile{position:relative;width:46px;height:46px;flex:none;display:flex;align-items:center;justify-content:center;font-size:23px;border-radius:13px;background:color-mix(in srgb,var(--acc) 13%,transparent);border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+.pick{position:absolute;top:-6px;left:-6px;width:17px;height:17px;opacity:.55;transition:.15s}
+.pcard:hover .pick,.pick:checked{opacity:1}
+.pinfo{flex:1;min-width:0}
+.pname{font-weight:800;font-size:14.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pmeta{font-size:11.5px;color:var(--mut);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miniqr{flex:none;width:56px;height:56px;border-radius:9px;overflow:hidden;padding:0;line-height:0;border:1px solid var(--line);transition:.2s;background:var(--paper);display:flex;align-items:center;justify-content:center;color:#3D4356}
+.miniqr:hover{scale:1.1;box-shadow:0 4px 16px rgba(201,247,58,.25);border-color:var(--lime)}
+.miniqr svg{width:100%;height:100%}
+.p-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pprice{font-family:var(--fd);font-weight:800;font-size:17px;color:var(--acc)}
+.badge{font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;white-space:nowrap}
+.b-ok{background:rgba(59,233,160,.12);color:var(--grn)}
+.b-low{background:rgba(255,178,36,.13);color:var(--amb)}
+.b-out{background:rgba(255,93,93,.13);color:var(--red)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--bg2);overflow:hidden}
+.stepper button{width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--mut);transition:.15s}
+.stepper button:hover{color:var(--lime);background:rgba(201,247,58,.08)}
+.stepper button:active{scale:.85}
+.stepper b{min-width:36px;text-align:center;font-family:var(--fm);font-size:13px}
+.pcode{font-family:var(--fm);font-size:11px;color:var(--dim);display:inline-flex;align-items:center;gap:5px;padding:5px 8px;border-radius:8px;transition:.15s;max-width:150px}
+.pcode span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcode:hover{color:var(--cyan);background:rgba(65,219,255,.08)}
+.pcode i{font-style:normal;color:var(--vio);font-weight:700;flex:none}
+.p-actions{display:flex;gap:7px;border-top:1px solid var(--line);padding-top:11px}
+.p-actions .btn{flex:1}
+.p-actions .icon-btn{width:36px;height:36px;border-radius:10px}
+.p-actions .icon-btn.del:hover{color:var(--red);border-color:rgba(255,93,93,.4)}
+.empty{padding:52px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.empty .ic{color:var(--dim);opacity:.7}
+.empty h3{font-family:var(--fd);font-size:17px}
+.empty p{color:var(--mut);font-size:13.5px;max-width:400px}
+.empty-actions{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+
+.backdrop{position:fixed;inset:0;z-index:55;background:rgba(4,6,10,.62);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .3s}
+.backdrop.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:60;width:min(480px,100%);background:linear-gradient(180deg,var(--s2),var(--bg2));border-left:1px solid var(--line);transform:translateX(105%);transition:transform .45s cubic-bezier(.22,.9,.26,1);display:flex;flex-direction:column;box-shadow:-24px 0 70px rgba(0,0,0,.5)}
+.drawer.open{transform:translateX(0)}
+.drawer-head{padding:18px 20px 15px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:relative;overflow:hidden}
+.drawer-head::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--lime),var(--cyan))}
+.drawer.mode-edit .drawer-head::before{background:linear-gradient(90deg,var(--cyan),var(--mag))}
+.dh-title{font-family:var(--fd);font-weight:700;font-size:17px}
+.dh-sub{font-size:12px;color:var(--mut);margin-top:3px}
+.drawer-body{flex:1;overflow-y:auto;padding:20px;overscroll-behavior:contain}
+.d-hero{display:flex;gap:13px;align-items:center;margin-bottom:17px}
+.d-emoji{width:58px;height:58px;flex:none;font-size:29px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:color-mix(in srgb,var(--acc) 14%,transparent);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent)}
+.d-name{font-family:var(--fd);font-weight:700;font-size:16.5px;line-height:1.3}
+.d-cat{display:inline-block;font-size:11.5px;font-weight:700;color:var(--acc);background:color-mix(in srgb,var(--acc) 11%,transparent);padding:3px 10px;border-radius:20px;margin-top:5px}
+.qr-paper{position:relative;background:var(--paper);border-radius:16px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 12px 34px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.06);margin-bottom:16px}
+.qr-paper::before,.qr-paper::after{content:'';position:absolute;width:14px;height:14px;border:2px solid rgba(10,14,20,.35)}
+.qr-paper::before{top:8px;left:8px;border-right:none;border-bottom:none}
+.qr-paper::after{bottom:8px;right:8px;border-left:none;border-top:none}
+.qr-paper svg{width:min(218px,72%);height:auto;display:block}
+.qr-cap{font-family:var(--fm);font-size:11.5px;font-weight:700;color:#3D4356;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qr-hint{font-size:10.5px;color:#8A8FA3;font-weight:600;text-align:center}
+.qr-fallback{font-family:var(--fm);color:#3D4356;padding:26px 10px;text-align:center;font-size:12px;word-break:break-all}
+.d-rows{display:flex;flex-direction:column;gap:2px;margin-bottom:16px}
+.d-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px dashed var(--line);font-size:13.5px}
+.d-row .lbl{color:var(--mut);font-weight:600;flex:none}
+.d-row .val{font-weight:800;text-align:right;display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.d-price{font-family:var(--fd);font-size:17px;color:var(--acc)}
+.d-desc{font-size:13px;color:var(--mut);background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px;line-height:1.6}
+.d-actions{display:flex;flex-direction:column;gap:9px}
+.d-actions-row{display:flex;gap:9px}
+.d-actions-row .btn{flex:1}
+.sec-title{font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim);margin:0 0 9px;display:flex;align-items:center;gap:7px}
+.sec-title .ic{color:var(--cyan)}
+
+.pform{display:flex;flex-direction:column;gap:15px}
+.pform.shake{animation:shake .4s}
+@keyframes shake{20%,60%{translate:-6px 0}40%,80%{translate:6px 0}}
+.f-group{display:flex;flex-direction:column;gap:6px}
+.f-label{font-size:11.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--mut)}
+.f-label i{font-style:normal;color:var(--mag)}
+.f-input{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:11px 13px;font-size:14px;transition:.2s;width:100%}
+.f-input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(201,247,58,.1)}
+.f-input.err{border-color:var(--red);box-shadow:0 0 0 3px rgba(255,93,93,.1)}
+textarea.f-input{resize:vertical;min-height:70px;line-height:1.55}
+.f-hint{font-size:11.5px;color:var(--dim)}
+.f-hint.err{color:var(--red);font-weight:700}
+.f-hint.ok{color:var(--grn)}
+.f-row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bind-box{border:1px solid rgba(65,219,255,.3);background:linear-gradient(160deg,rgba(65,219,255,.06),rgba(59,233,160,.04));border-radius:15px;padding:14px;display:flex;flex-direction:column;gap:11px;position:relative;overflow:hidden}
+.bind-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--grn),var(--mag))}
+.bind-title{font-family:var(--fd);font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.bind-title .ic{color:var(--cyan)}
+.bind-sub{font-size:12px;color:var(--mut);margin-top:-6px}
+.codes-list{display:flex;flex-direction:column;gap:7px}
+.codes-empty{border:1.5px dashed rgba(65,219,255,.35);border-radius:11px;padding:13px;font-size:12.5px;color:var(--mut);text-align:center;line-height:1.6}
+.code-item{display:flex;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:8px 9px;animation:popIn .3s both}
+.code-item.new{border-color:var(--grn);box-shadow:0 0 14px rgba(59,233,160,.2)}
+.ci-qr{width:42px;height:42px;flex:none;border-radius:7px;overflow:hidden;background:var(--paper);display:flex;align-items:center;justify-content:center;color:#3D4356}
+.ci-qr svg{width:100%;height:100%}
+.ci-main{flex:1;min-width:0}
+.ci-val{font-family:var(--fm);font-size:11.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.origin{display:inline-flex;align-items:center;gap:4px;font-size:9.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;padding:2px 7px;border-radius:12px;margin-top:3px}
+.o-scan{background:rgba(65,219,255,.12);color:var(--cyan)}
+.o-gen{background:rgba(201,247,58,.12);color:var(--lime)}
+.o-manual{background:rgba(157,123,255,.14);color:var(--vio)}
+.ci-acts{display:flex;gap:5px;flex:none}
+.bind-acts{display:flex;gap:8px;flex-wrap:wrap}
+.bind-acts .btn.scan{flex:1;min-width:190px}
+.manual-add{display:flex;gap:7px}
+.manual-add input{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-family:var(--fm);font-size:12px}
+.manual-add input:focus{outline:none;border-color:var(--vio)}
+.opt-details{border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+.opt-details summary{cursor:pointer;list-style:none;padding:11px 13px;font-size:12.5px;font-weight:700;color:var(--mut);display:flex;align-items:center;gap:8px;user-select:none}
+.opt-details summary::-webkit-details-marker{display:none}
+.opt-details summary .chev{margin-left:auto;transition:rotate .2s;color:var(--dim)}
+.opt-details[open] summary .chev{rotate:180deg}
+.opt-details summary:hover{color:var(--tx)}
+.opt-body{padding:4px 13px 13px;display:flex;flex-direction:column;gap:11px}
+.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
+.em-btn{aspect-ratio:1;font-size:18px;display:flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid var(--line);background:var(--s1);transition:.15s}
+.em-btn:hover{border-color:var(--lineL);scale:1.08}
+.em-btn.active{border-color:var(--lime);background:rgba(201,247,58,.12)}
+.accent-row{display:flex;gap:9px}
+.acc-btn{width:27px;height:27px;border-radius:50%;border:2px solid transparent;transition:.15s}
+.acc-btn:hover{scale:1.15}
+.acc-btn.active{border-color:var(--tx);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
+.f-actions{display:flex;gap:9px;padding-top:4px}
+.f-actions .btn.primary{flex:1}
+
+.modal-backdrop{position:fixed;inset:0;z-index:70;background:rgba(3,5,9,.7);backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s}
+.modal-backdrop.open{opacity:1;pointer-events:auto}
+.modal{position:fixed;inset:0;z-index:75;display:flex;align-items:center;justify-content:center;padding:18px;pointer-events:none}
+.modal-card{pointer-events:auto;width:min(600px,100%);max-height:min(92dvh,860px);overflow-y:auto;background:linear-gradient(180deg,var(--s2),var(--bg2));border:1px solid var(--line);border-radius:20px;box-shadow:0 30px 90px rgba(0,0,0,.6);opacity:0;scale:.94;translate:0 16px;transition:.3s cubic-bezier(.2,1,.3,1)}
+.modal.open .modal-card{opacity:1;scale:1;translate:0 0}
+.modal-head{padding:17px 19px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:flex-start;position:relative}
+.modal-head::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--grn))}
+.modal-body{padding:17px 19px 19px;display:flex;flex-direction:column;gap:13px}
+.modal .viewport{aspect-ratio:4/3;max-height:340px}
+.bind-msg{border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.55;display:flex;gap:10px;align-items:flex-start;animation:popIn .3s both}
+.bind-msg .ic{margin-top:2px}
+.bind-msg.ok{background:rgba(59,233,160,.1);border:1px solid rgba(59,233,160,.4);color:var(--grn)}
+.bind-msg.warn{background:rgba(255,178,36,.09);border:1px solid rgba(255,178,36,.4);color:var(--amb)}
+.bind-msg b{display:block}
+.bind-msg .val{font-family:var(--fm);font-size:11.5px;color:var(--tx);word-break:break-all;margin-top:4px;max-height:64px;overflow:auto}
+.bind-msg .btn{margin-top:8px}
+.pick-code{font-family:var(--fm);font-size:12px;color:var(--cyan);background:rgba(65,219,255,.07);border:1px dashed rgba(65,219,255,.4);border-radius:10px;padding:9px 12px;word-break:break-all;max-height:80px;overflow:auto}
+.pick-list{display:flex;flex-direction:column;gap:7px;max-height:320px;overflow-y:auto;padding-right:3px}
+.pick-item{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;transition:.15s}
+.pick-item:hover{border-color:var(--lineL);translate:2px 0}
+.pick-item .em{width:38px;height:38px;flex:none;font-size:19px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:color-mix(in srgb,var(--acc) 13%,transparent)}
+.pick-item .nm{flex:1;min-width:0;font-weight:800;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick-item .mt{font-size:11px;color:var(--mut);font-weight:600}
+.pick-item .go{color:var(--lime);flex:none}
+
+#toasts{position:fixed;bottom:18px;right:18px;z-index:80;display:flex;flex-direction:column;gap:9px;max-width:min(380px,calc(100vw - 32px))}
+.toast{position:relative;display:flex;align-items:center;gap:11px;background:var(--s3);border:1px solid var(--line);border-radius:13px;padding:12px 14px;box-shadow:0 16px 44px rgba(0,0,0,.5);overflow:hidden;animation:toastIn .35s cubic-bezier(.2,1.1,.3,1) both}
+@keyframes toastIn{from{opacity:0;translate:0 16px;scale:.95}to{opacity:1;translate:0 0;scale:1}}
+.toast.out{animation:toastOut .25s both}
+@keyframes toastOut{to{opacity:0;translate:20px 0;scale:.95}}
+.toast::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--tc)}
+.toast-ico{color:var(--tc);flex:none}
+.toast-msg{flex:1;font-size:13px;font-weight:700;line-height:1.4}
+.toast-act{flex:none;font-size:12.5px;font-weight:800;color:var(--lime);padding:6px 11px;border-radius:9px;border:1px solid var(--lineL);background:rgba(201,247,58,.08)}
+.toast-act:hover{background:rgba(201,247,58,.18)}
+.toast-bar{position:absolute;bottom:0;left:0;height:2px;background:var(--tc);opacity:.6;animation:barRun linear both}
+@keyframes barRun{from{width:100%}to{width:0}}
+.t-ok{--tc:var(--grn)}.t-err{--tc:var(--red)}.t-warn{--tc:var(--amb)}.t-info{--tc:var(--cyan)}
+
+footer{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 20px 30px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+.store-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--grn);margin-right:6px;box-shadow:0 0 7px rgba(59,233,160,.6)}
+.store-dot.bad{background:var(--amb)}
+.libwarn{position:relative;z-index:2;max-width:1240px;margin:calc(var(--head) + 12px) auto -14px;padding:10px 20px;font-size:12.5px;color:var(--amb)}
+
+@media (max-width:1020px){.scan-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){
+  :root{--head:106px}
+  .top{height:var(--head)}
+  .top-in{flex-wrap:wrap;padding:10px 14px 8px;gap:8px;align-content:flex-start}
+  .brand{flex:1}.brand-sub{display:none}
+  .tabs{order:3;width:100%;margin:0}.tab{flex:1;justify-content:center;padding:8px}
+  main{padding-left:14px;padding-right:14px}
+  .viewport{aspect-ratio:4/3.1}
+  .scan-main,.result-card,.history-card{padding:15px}
+  .drawer{top:auto;left:0;right:0;width:100%;max-height:92dvh;border-left:none;border-top:1px solid var(--line);border-radius:22px 22px 0 0;transform:translateY(105%)}
+  .drawer.open{transform:translateY(0)}
+  .modal{align-items:flex-end;padding:0}
+  .modal-card{width:100%;max-height:94dvh;border-radius:22px 22px 0 0}
+  #toasts{left:14px;right:14px;bottom:14px;max-width:none}
+  .f-row2{grid-template-columns:1fr}
+  .stats-grid{gap:10px}.stat-card{padding:12px 13px;gap:10px}.stat-val{font-size:16px}
+  .cat-actions{width:100%}.cat-actions .btn{flex:1}
+  .bind-acts .btn{flex:1}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .laser,.blob{display:none!important}
+  .grid.stagger .pcard{opacity:1}
+}
+</style>
+</head>
+<body>
+<div class="bg-mesh"></div><div class="bg-grid"></div>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div class="bg-grain"></div>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <svg class="brand-mark" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2" y="2" width="7" height="7" rx="1.6" fill="#C9F73A"/><rect x="3.8" y="3.8" width="3.4" height="3.4" rx=".8" fill="#0A0E14"/><rect x="4.7" y="4.7" width="1.6" height="1.6" fill="#C9F73A"/>
+        <rect x="15" y="2" width="7" height="7" rx="1.6" fill="#41DBFF"/><rect x="16.8" y="3.8" width="3.4" height="3.4" rx=".8" fill="#0A0E14"/><rect x="17.7" y="4.7" width="1.6" height="1.6" fill="#41DBFF"/>
+        <rect x="2" y="15" width="7" height="7" rx="1.6" fill="#FF4FA3"/><rect x="3.8" y="16.8" width="3.4" height="3.4" rx=".8" fill="#0A0E14"/><rect x="4.7" y="17.7" width="1.6" height="1.6" fill="#FF4FA3"/>
+        <rect x="15" y="15" width="3" height="3" fill="#EEF3E6"/><rect x="19" y="19" width="3" height="3" fill="#EEF3E6"/><rect x="19" y="15" width="3" height="3" fill="#C9F73A"/><rect x="15" y="19" width="3" height="3" fill="#9D7BFF"/><rect x="11" y="11" width="2" height="2" fill="#EEF3E6"/>
+      </svg>
+      <div><span class="brand-name">Кьюар<em>Код</em></span><span class="brand-sub">любой qr → ваш товар</span></div>
+    </div>
+    <nav class="tabs" aria-label="Разделы">
+      <button type="button" class="tab active" id="tabScan" data-view="scan"></button>
+      <button type="button" class="tab" id="tabCat" data-view="catalog"></button>
+    </nav>
+    <button type="button" class="icon-btn" id="soundBtn" title="Звук" aria-pressed="false"></button>
+  </div>
+</header>
+
+<div class="libwarn" id="libwarn" hidden>⚠ Не удалось загрузить библиотеки QR — проверьте интернет и обновите страницу. Ручная привязка кодов и каталог продолжают работать.</div>
+
+<main>
+  <section class="view" id="view-scan">
+    <div class="scan-grid">
+      <div class="card scan-main">
+        <div class="scan-head">
+          <div><h1>Сканер</h1><p class="sub">Наведите камеру на любой QR с товара — он пробьётся как ваш продукт</p></div>
+          <span class="status-chip" id="statusChip"><span class="dot"></span><span id="statusText">Камера выключена</span></span>
+        </div>
+        <div class="viewport" id="viewport">
+          <video id="cam" autoplay playsinline muted></video>
+          <canvas id="fx"></canvas>
+          <span class="corner c-tl"></span><span class="corner c-tr"></span><span class="corner c-bl"></span><span class="corner c-br"></span>
+          <div class="laser"></div>
+          <div class="cam-off">
+            <svg class="ic" width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+            <b>Камера выключена</b><span>Включите камеру, загрузите фото с QR или введите содержимое кода вручную</span>
+          </div>
+        </div>
+        <div class="scan-controls">
+          <button type="button" class="btn primary" id="camBtn"></button>
+          <button type="button" class="btn ghost" id="switchBtn" hidden></button>
+          <button type="button" class="btn ghost" id="uploadBtn"></button>
+          <input type="file" id="fileInput" accept="image/*" hidden>
+          <form class="manual-form" id="manualForm">
+            <input type="text" id="manualInput" placeholder="Содержимое QR: код, ссылка, номер…" autocomplete="off" spellcheck="false" aria-label="Содержимое QR вручную">
+            <button type="submit" class="btn soft">Найти</button>
+          </form>
+        </div>
+        <div class="demo-row" id="demoRow"><span class="demo-label">Демо-скан:</span></div>
+        <p class="steps-line">Как это работает: <b class="n1">①</b> создайте товар (название, цена…) → <b class="n2">②</b> нажмите «Сканировать QR» и поднесите код с упаковки — он запомнится → <b class="n3">③</b> сканируйте здесь: товар пробьётся.</p>
+      </div>
+      <aside class="scan-side">
+        <div class="card result-card" id="result" aria-live="polite"></div>
+        <div class="card history-card">
+          <div class="hist-head">
+            <h3><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Журнал сканов</h3>
+            <button type="button" class="btn ghost sm" id="histClear">Очистить</button>
+          </div>
+          <div class="hist-list" id="histList"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="view-catalog" hidden>
+    <div class="cat-head">
+      <div><h2>Каталог товаров</h2><p class="sub">Создавайте товары и привязывайте любые QR-коды — с упаковки, чека или свои</p></div>
+      <div class="cat-actions">
+        <button type="button" class="btn ghost" id="exportBtn"></button>
+        <button type="button" class="btn primary" id="addBtn"></button>
+      </div>
+    </div>
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="card toolbar">
+      <div class="tb-row">
+        <div class="search-box">
+          <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></svg>
+          <input type="text" id="q" placeholder="Поиск: название, код, ссылка, артикул…  ( / )" autocomplete="off">
+          <button type="button" class="q-clear" id="qClear" hidden aria-label="Очистить поиск"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <label class="selall"><input type="checkbox" id="selAll"><span>Все</span></label>
+        <div class="sort-box"><select id="sort" aria-label="Сортировка">
+          <option value="new">Сначала новые</option><option value="name">По названию</option>
+          <option value="priceAsc">Цена ↑</option><option value="priceDesc">Цена ↓</option><option value="qtyAsc">Остаток ↑</option>
+        </select></div>
+      </div>
+      <div class="tb-row2">
+        <div class="chips" id="chips"></div>
+        <div class="bulk" id="bulkInfo" hidden><b id="bulkCount"></b><button type="button" class="btn danger sm" id="bulkDel">Удалить</button><button type="button" class="btn ghost sm" id="bulkClear">Снять</button></div>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="card empty" id="empty" hidden></div>
+  </section>
+</main>
+
+<footer>
+  <span><span class="store-dot" id="storeDot"></span>КьюарКод · данные хранятся локально в вашем браузере</span>
+  <span>распознаётся любой QR: ссылка, номер, текст — всё привязывается</span>
+</footer>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Панель товара"></aside>
+<div class="modal-backdrop" id="modalBackdrop"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+<div id="toasts"></div>
+<noscript><div style="position:fixed;inset:0;background:#070A11;color:#EEF3E6;display:flex;align-items:center;justify-content:center;z-index:99;padding:20px;text-align:center">Для работы КьюарКода включите JavaScript.</div></noscript>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+(function(){'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>crypto.randomUUID?crypto.randomUUID():'id-'+Date.now()+'-'+Math.random().toString(36).slice(2,9);
+const money=n=>Number(n||0).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' Br';
+function rel(ts){const d=Date.now()-ts;if(d<45e3)return'только что';const m=Math.floor(d/6e4);if(m<60)return m+' мин назад';const h=Math.floor(m/60);if(h<24)return h+' ч назад';const dd=Math.floor(h/24);if(dd<7)return dd+' дн назад';return new Date(ts).toLocaleDateString('ru-RU',{day:'numeric',month:'short'})}
+const ICONS={
+ scan:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+ video:'<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+ videoOff:'<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/><path d="M2 2l20 20"/>',
+ refresh:'<path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
+ pen:'<path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/>',
+ trash:'<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/>',
+ copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+ dice:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.3" cy="8.3" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.7" cy="8.3" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="8.3" cy="15.7" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.7" cy="15.7" r="1.4" fill="currentColor" stroke="none"/>',
+ vol:'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+ volX:'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><circle cx="12" cy="17" r=".5" fill="currentColor"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8" r=".5" fill="currentColor"/>',
+ box:'<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8.3 12 13l8.7-4.7M12 13v9"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ spark:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 17v4M17 19h4"/>',
+ coins:'<circle cx="8" cy="8" r="6"/><path d="M18.1 10.4a6 6 0 1 1-8.5 8.5"/><path d="M7 6h1v4"/>',
+ layers:'<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+ chev:'<path d="M6 9l6 6 6-6"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+ keyboard:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'
+};
+const icon=(n,s=17)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
+const ACCENTS=['#C9F73A','#41DBFF','#FF4FA3','#FFB224','#9D7BFF','#3BE9A0'];
+const EMOJIS=['📦','🎧','🔋','🔌','📱','💾','☕','🥤','🍫','📓','🖊️','🎒','🧦','💡','🧴','⚽'];
+const SRC={camera:'Камера',photo:'Фото',manual:'Вручную',demo:'Демо-скан',bind:'Привязан'};
+const ORIGIN={scan:['o-scan','📷 отсканирован'],gen:['o-gen','⚙ сгенерирован'],manual:['o-manual','⌨ вручную']};
+
+/* ---------- состояние ---------- */
+let storageOk=true;try{localStorage.setItem('kk:t','1');localStorage.removeItem('kk:t')}catch(e){storageOk=false}
+function seed(){const now=Date.now(),d=n=>now-n*864e5;return[
+ {id:uid(),name:'Наушники TWS Pulse Air',cat:'Электроника',price:89,qty:14,sku:'AU-201',emoji:'🎧',acc:ACCENTS[0],desc:'Bluetooth 5.3, шумоподавление, кейс с запасом заряда на 24 часа.',createdAt:d(9),codes:[{v:'KK-1A2B3C',src:'gen',ts:d(9)},{v:'4810123456789',src:'scan',ts:d(8)}]},
+ {id:uid(),name:'Пауэрбанк Volt 10 000',cat:'Электроника',price:59.5,qty:8,sku:'PB-100',emoji:'🔋',acc:ACCENTS[1],desc:'10 000 мА·ч, USB-C PD 20 Вт, два выхода.',createdAt:d(7),codes:[{v:'KK-7F42D9',src:'gen',ts:d(7)}]},
+ {id:uid(),name:'Термокружка «Минск» 350 мл',cat:'Аксессуары',price:32,qty:23,sku:'MG-350',emoji:'☕',acc:ACCENTS[2],desc:'Сталь, держит тепло до 6 часов, крышка-клапан.',createdAt:d(5),codes:[{v:'KK-90E1AA',src:'gen',ts:d(5)},{v:'https://market.example.by/item/MG-350',src:'scan',ts:d(4)}]},
+ {id:uid(),name:'Кабель USB-C → USB-C, 1 м',cat:'Аксессуары',price:12.9,qty:4,sku:'CB-100',emoji:'🔌',acc:ACCENTS[3],desc:'Нейлоновая оплётка, зарядка 60 Вт.',createdAt:d(4),codes:[{v:'KK-C0FFEE',src:'gen',ts:d(4)}]},
+ {id:uid(),name:'Блокнот А5 в точку',cat:'Канцелярия',price:9.8,qty:31,sku:'NB-A5D',emoji:'📓',acc:ACCENTS[4],desc:'160 страниц, бумага 100 г/м², dot-grid.',createdAt:d(2),codes:[{v:'KK-5B8D21',src:'gen',ts:d(2)}]},
+ {id:uid(),name:'Шоколад «Дрифт» 72%, 90 г',cat:'Продукты',price:6.4,qty:0,sku:'CH-072',emoji:'🍫',acc:ACCENTS[5],desc:'Горький шоколад из эквадорского какао. Ждём поставку.',createdAt:d(1),codes:[{v:'KK-BEAD42',src:'gen',ts:d(1)}]}
+]}
+let products=[],history=[],prefs={cat:'all',sort:'new',low:false,muted:false,welcomed:false};
+function normalize(){products.forEach(p=>{
+ if(!Array.isArray(p.codes))p.codes=p.code?[{v:String(p.code),src:'gen',ts:p.createdAt||Date.now()}]:[];
+ delete p.code;p.codes=p.codes.filter(c=>c&&c.v).map(c=>({v:String(c.v),src:c.src||'manual',ts:c.ts||Date.now()}));
+ p.emoji=p.emoji||'📦';p.acc=p.acc||ACCENTS[0];p.cat=p.cat||'Разное';p.qty=Math.max(0,Math.round(p.qty||0));p.price=Math.max(0,+p.price||0)})}
+if(storageOk){try{
+ const d=JSON.parse(localStorage.getItem('kuarkod:data')||'null');
+ if(d&&Array.isArray(d.products)){products=d.products;history=Array.isArray(d.history)?d.history:[]}
+ else{products=seed();history=[{code:'KK-1A2B3C',pid:products[0].id,ts:Date.now()-4*6e4,source:'demo'},{code:'https://market.example.by/item/MG-350',pid:products[2].id,ts:Date.now()-11*6e4,source:'demo'}]}
+ const pr=JSON.parse(localStorage.getItem('kuarkod:prefs')||'null');if(pr)prefs={...prefs,...pr};
+}catch(e){products=seed()}}else products=seed();
+normalize();
+function save(){if(!storageOk)return;try{localStorage.setItem('kuarkod:data',JSON.stringify({products,history}));localStorage.setItem('kuarkod:prefs',JSON.stringify(prefs))}catch(e){storageOk=false;$('#storeDot').classList.add('bad');toast('Хранилище недоступно — данные не сохранятся после перезагрузки','warn')}}
+const ui={view:'scan',q:'',result:null,drawer:null,form:null,modal:null,lastFocus:null,lastFocusM:null,pendingBind:null};
+const sel=new Set();
+const byId=id=>products.find(p=>p.id===id);
+const primary=p=>p.codes[0]?p.codes[0].v:'';
+const allCodes=()=>products.flatMap(p=>p.codes.map(c=>c.v));
+function genCode(){let c;const set=new Set(allCodes().map(x=>x.toLowerCase()));do{c='KK-'+[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()}while(set.has(c.toLowerCase()));return c}
+function codeOwner(v,excludeId){const t=String(v).trim().toLowerCase();return products.find(p=>p.id!==excludeId&&p.codes.some(c=>c.v.toLowerCase()===t))||null}
+function lookup(raw){const t=String(raw||'').trim();if(!t)return null;const tl=t.toLowerCase();
+ let p=products.find(x=>x.codes.some(c=>c.v===t));if(p)return p;
+ p=products.find(x=>x.codes.some(c=>c.v.toLowerCase()===tl));if(p)return p;
+ const tu=t.toUpperCase();
+ return products.find(x=>x.codes.some(c=>c.v.length>=5&&c.v.length<=64&&!/\s/.test(c.v)&&t.length>c.v.length&&tu.includes(c.v.toUpperCase())))||null}
+function stock(p){return p.qty<=0?['b-out','Нет в наличии']:p.qty<=5?['b-low','Мало']:['b-ok','В наличии']}
+const badgeHtml=p=>{const[c,t]=stock(p);return`<span class="badge ${c}" data-badge>${t}</span>`};
+const trunc=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+
+/* ---------- звук ---------- */
+let actx=null,master=null;
+function ensureAudio(){if(actx)return;try{actx=new(window.AudioContext||window.webkitAudioContext)();master=actx.createGain();master.gain.value=prefs.muted?0:.9;master.connect(actx.destination)}catch(e){}}
+function tone(f,at,dur,type,g){if(!actx||prefs.muted)return;const t=actx.currentTime+at,o=actx.createOscillator(),gn=actx.createGain();o.type=type||'sine';o.frequency.value=f;gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(g||.15,t+.012);gn.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(gn);gn.connect(master);o.start(t);o.stop(t+dur+.06)}
+function beep(k){if(!actx||prefs.muted)return;if(actx.state==='suspended')actx.resume();
+ if(k==='ok'){tone(1046,0,.08);tone(1568,.09,.14)}else if(k==='miss'){tone(196,0,.16,'sawtooth',.09);tone(147,.13,.2,'sawtooth',.08)}else{tone(880,0,.06,'sine',.09);tone(1174,.07,.09,'sine',.09)}}
+function renderSound(){const b=$('#soundBtn');b.innerHTML=icon(prefs.muted?'volX':'vol',19);b.classList.toggle('off',prefs.muted);b.title=prefs.muted?'Звук выключен — включить':'Звук включён — выключить';b.setAttribute('aria-pressed',String(prefs.muted))}
+window.addEventListener('pointerdown',ensureAudio,{once:true});window.addEventListener('keydown',ensureAudio,{once:true});
+
+/* ---------- QR ---------- */
+function qrMatrix(text){if(!window.qrcode)return null;try{const q=qrcode(0,'M');q.addData(String(text));q.make();return q}catch(e){return null}}
+function qrSVG(text,px){const q=qrMatrix(text);if(!q)return`<div class="qr-fallback">${esc(trunc(String(text),120))}</div>`;
+ const n=q.getModuleCount(),quiet=4,total=n+quiet*2,cell=px/total,dark='#10141C',light='#F5F1E4';
+ const finder=(r,c)=>(r<7&&c<7)||(r<7&&c>=n-7)||(r>=n-7&&c<7);let rects='';
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(!q.isDark(r,c)||finder(r,c))continue;rects+=`<rect x="${((c+quiet)*cell).toFixed(2)}" y="${((r+quiet)*cell).toFixed(2)}" width="${(cell*1.03).toFixed(2)}" height="${(cell*1.03).toFixed(2)}" rx="${(cell*.2).toFixed(2)}"/>`}
+ let fnd='';[[0,0],[0,n-7],[n-7,0]].forEach(([r,c])=>{const x=(c+quiet)*cell,y=(r+quiet)*cell;fnd+=`<rect x="${x}" y="${y}" width="${7*cell}" height="${7*cell}" rx="${1.7*cell}" fill="${dark}"/><rect x="${x+cell}" y="${y+cell}" width="${5*cell}" height="${5*cell}" rx="${1.15*cell}" fill="${light}"/><rect x="${x+2*cell}" y="${y+2*cell}" width="${3*cell}" height="${3*cell}" rx="${.75*cell}" fill="${dark}"/>`});
+ return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${px} ${px}" width="${px}" height="${px}" role="img" aria-label="QR-код"><rect width="${px}" height="${px}" fill="${light}"/><g fill="${dark}">${rects}</g>${fnd}</svg>`}
+function rr(ctx,x,y,w,h,r){r=Math.min(r,w/2,h/2);ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();ctx.fill()}
+function qrPNG(text,size,cb){const q=qrMatrix(text);if(!q){cb(null);return}
+ const n=q.getModuleCount(),quiet=4,total=n+quiet*2,cell=size/total,cv=document.createElement('canvas');cv.width=cv.height=size;const ctx=cv.getContext('2d');
+ ctx.fillStyle='#F5F1E4';ctx.fillRect(0,0,size,size);
+ const finder=(r,c)=>(r<7&&c<7)||(r<7&&c>=n-7)||(r>=n-7&&c<7);
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++){if(!q.isDark(r,c)||finder(r,c))continue;ctx.fillStyle='#10141C';rr(ctx,(c+quiet)*cell,(r+quiet)*cell,cell*1.03,cell*1.03,cell*.2)}
+ [[0,0],[0,n-7],[n-7,0]].forEach(([r,c])=>{const x=(c+quiet)*cell,y=(r+quiet)*cell;ctx.fillStyle='#10141C';rr(ctx,x,y,7*cell,7*cell,1.7*cell);ctx.fillStyle='#F5F1E4';rr(ctx,x+cell,y+cell,5*cell,5*cell,1.15*cell);ctx.fillStyle='#10141C';rr(ctx,x+2*cell,y+2*cell,3*cell,3*cell,.75*cell)});
+ cv.toBlob(b=>cb(b),'image/png')}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const fname=v=>(v.replace(/^https?:\/\//,'').replace(/[^\w\-]+/g,'_').slice(0,40)||'qr');
+function dlPNG(v){qrPNG(v,720,b=>{if(!b){toast('Этот код слишком длинный для отрисовки — распознавание всё равно работает','warn');return}dl(b,fname(v)+'.png');toast('PNG сохранён','ok')})}
+function dlSVG(v){if(!qrMatrix(v)){toast('Этот код слишком длинный для отрисовки','warn');return}dl(new Blob([qrSVG(v,720)],{type:'image/svg+xml'}),fname(v)+'.svg');toast('SVG сохранён','ok')}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg||'Скопировано','ok')}catch(e){const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');toast(msg||'Скопировано','ok')}catch(e2){toast('Не удалось скопировать','warn')}ta.remove()}}
+function renderable(p){const c=p.codes.find(c=>qrMatrix(c.v));return c?c.v:null}
+function miniQr(p,size){const v=renderable(p);return v?qrSVG(v,size):icon('link',Math.round(size*.4))}
+
+/* ---------- тосты ---------- */
+function toast(msg,type='info',action){const box=$('#toasts');while(box.children.length>=4)box.firstChild.remove();
+ const dur=action?6500:4200,el=document.createElement('div');el.className='toast t-'+type;
+ el.innerHTML=`<span class="toast-ico">${icon({ok:'check',err:'alert',warn:'alert',info:'info'}[type]||'info',18)}</span><span class="toast-msg">${esc(msg)}</span>${action?`<button type="button" class="toast-act">${esc(action.label)}</button>`:''}<span class="toast-bar" style="animation-duration:${dur}ms"></span>`;
+ const kill=()=>{if(!el.isConnected)return;el.classList.add('out');setTimeout(()=>el.remove(),240)};const tm=setTimeout(kill,dur);
+ if(action)el.querySelector('.toast-act').addEventListener('click',()=>{clearTimeout(tm);kill();action.fn()});
+ el.addEventListener('click',e=>{if(!e.target.closest('.toast-act')){clearTimeout(tm);kill()}});box.appendChild(el)}
+
+/* ---------- главная камера ---------- */
+const video=$('#cam'),viewport=$('#viewport'),fxC=$('#fx'),fctx=fxC.getContext('2d');
+const capC=document.createElement('canvas'),capCtx=capC.getContext('2d',{willReadFrequently:true});
+const cam={on:false,starting:false,stream:null,devices:[],mirrored:false,lastCode:'',lastAt:0,coolP:0,nextDec:0,decN:0};
+const fx={w:0,h:0,corners:null,parts:[],raf:null,lastT:0};
+function sizeFx(){const r=viewport.getBoundingClientRect();if(r.width<2)return;const dpr=Math.min(2,devicePixelRatio||1);fx.w=r.width;fx.h=r.height;fxC.width=Math.round(r.width*dpr);fxC.height=Math.round(r.height*dpr);fctx.setTransform(dpr,0,0,dpr,0,0)}
+let statusTimer=null;
+function setStatus(k,t){$('#statusChip').className='status-chip'+(k?' st-'+k:'');$('#statusText').textContent=t}
+function mapPt(pt){const W=video.videoWidth,H=video.videoHeight;if(!W||!H)return{x:0,y:0};const k=W/capC.width,s=Math.max(fx.w/W,fx.h/H),ox=(fx.w-W*s)/2,oy=(fx.h-H*s)/2;let x=pt.x*k*s+ox,y=pt.y*k*s+oy;if(cam.mirrored)x=fx.w-x;return{x,y}}
+function burst(x,y,ok){const cols=ok?['#C9F73A','#41DBFF','#EAFFB0']:['#FF5D5D','#FFB224'];for(let i=0;i<16;i++){const a=Math.random()*Math.PI*2,v=.08+Math.random()*.3;fx.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-.12,life:520+Math.random()*300,max:820,r:1.6+Math.random()*2.6,c:cols[i%cols.length]})}ensureFx()}
+function ensureFx(){if(fx.raf==null)fx.raf=requestAnimationFrame(fxTick)}
+function fxTick(t){fx.raf=null;const dt=Math.min(48,t-(fx.lastT||t)||16);fx.lastT=t;fctx.clearRect(0,0,fx.w,fx.h);
+ if(fx.corners&&fx.corners.until>t){const a=(fx.corners.until-t)/900;fctx.save();fctx.globalAlpha=Math.max(0,a);fctx.strokeStyle='#C9F73A';fctx.lineWidth=3;fctx.shadowColor='#C9F73A';fctx.shadowBlur=14;const p=fx.corners.pts;fctx.beginPath();fctx.moveTo(p[0].x,p[0].y);for(let i=1;i<4;i++)fctx.lineTo(p[i].x,p[i].y);fctx.closePath();fctx.stroke();fctx.restore()}else fx.corners=null;
+ if(fx.parts.length){fx.parts=fx.parts.filter(p=>(p.life-=dt)>0);for(const p of fx.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=.0009*dt;fctx.globalAlpha=Math.max(0,p.life/p.max);fctx.fillStyle=p.c;fctx.beginPath();fctx.arc(p.x,p.y,p.r,0,7);fctx.fill()}fctx.globalAlpha=1}
+ if(cam.on&&!document.hidden&&!ui.drawer&&!ui.modal&&t>cam.nextDec&&t>cam.coolP&&video.readyState>=2&&video.videoWidth>0){
+  cam.nextDec=t+140;cam.decN++;
+  const cw=Math.min(cam.decN%5===0?1280:640,video.videoWidth),ch=Math.round(video.videoHeight*cw/video.videoWidth);
+  if(capC.width!==cw||capC.height!==ch){capC.width=cw;capC.height=ch}
+  capCtx.drawImage(video,0,0,cw,ch);
+  try{const img=capCtx.getImageData(0,0,cw,ch),res=window.jsQR?jsQR(img.data,cw,ch,{inversionAttempts:'attemptBoth'}):null;
+   if(res&&res.data){const L=res.location;fx.corners={pts:[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner].map(mapPt),until:t+900};
+    const cx=(fx.corners.pts[0].x+fx.corners.pts[2].x)/2,cy=(fx.corners.pts[0].y+fx.corners.pts[2].y)/2;burst(cx,cy,!!lookup(res.data));handleScan(res.data,'camera')}}catch(e){}}
+ if(cam.on||fx.corners||fx.parts.length)ensureFx();else fctx.clearRect(0,0,fx.w,fx.h)}
+let flashTimer=null;
+function flashVP(ok){viewport.classList.remove('flash-ok','flash-err');void viewport.offsetWidth;viewport.classList.add(ok?'flash-ok':'flash-err');clearTimeout(flashTimer);flashTimer=setTimeout(()=>viewport.classList.remove('flash-ok','flash-err'),560)}
+function renderCamBtn(){const b=$('#camBtn');b.className='btn '+(cam.on?'ghost':'primary');b.innerHTML=icon(cam.on?'videoOff':'video',17)+(cam.on?'Выключить камеру':'Включить камеру')}
+async function startCamera(deviceId){if(cam.starting)return;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){setStatus('err','Камера недоступна');toast('Камера недоступна — используйте фото или ручной ввод','warn');return}
+ cam.starting=true;setStatus('wait','Запуск камеры…');
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:deviceId?{deviceId:{exact:deviceId},width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});
+  cam.stream=stream;video.srcObject=stream;await video.play().catch(()=>{});
+  const st=stream.getVideoTracks()[0]?stream.getVideoTracks()[0].getSettings():{};cam.mirrored=st.facingMode==='user';video.style.transform=cam.mirrored?'scaleX(-1)':'none';
+  cam.on=true;cam.coolP=0;cam.lastCode='';viewport.classList.add('scanning');sizeFx();ensureFx();setStatus('run','Ищу QR-код…');renderCamBtn();
+  try{cam.devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');$('#switchBtn').hidden=cam.devices.length<2}catch(e){}
+ }catch(e){const map={NotAllowedError:'Доступ к камере запрещён — разрешите его или используйте фото',NotFoundError:'Камера не найдена',NotReadableError:'Камера занята другим приложением',OverconstrainedError:'Камера не поддерживает режим'};setStatus('err','Нет доступа к камере');toast(map[e&&e.name]||'Не удалось включить камеру','warn');renderCamBtn()}
+ cam.starting=false}
+function stopCamera(){cam.on=false;if(cam.stream){cam.stream.getTracks().forEach(t=>t.stop());cam.stream=null}video.srcObject=null;viewport.classList.remove('scanning');$('#switchBtn').hidden=true;setStatus('','Камера выключена');renderCamBtn()}
+$('#camBtn').addEventListener('click',()=>cam.on?stopCamera():startCamera());
+$('#switchBtn').innerHTML=icon('refresh',16)+'Сменить';
+$('#switchBtn').addEventListener('click',()=>{if(!cam.devices.length)return;const cur=cam.stream&&cam.stream.getVideoTracks()[0]?cam.stream.getVideoTracks()[0].getSettings().deviceId:null;const i=cam.devices.findIndex(d=>d.deviceId===cur);stopCamera();startCamera(cam.devices[(i+1)%cam.devices.length].deviceId)});
+window.addEventListener('resize',()=>{sizeFx();sizeBfx()});
+window.addEventListener('pagehide',()=>{stopCamera();stopBind()});
+
+function decodeImageFile(file,cb){if(!window.jsQR){toast('Библиотека распознавания не загружена','err');return}
+ const url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{URL.revokeObjectURL(url);
+  const tryD=max=>{const s=Math.min(1,max/Math.max(img.width,img.height)),w=Math.max(2,Math.round(img.width*s)),h=Math.max(2,Math.round(img.height*s));capC.width=w;capC.height=h;capCtx.drawImage(img,0,0,w,h);try{const d=capCtx.getImageData(0,0,w,h);return jsQR(d.data,w,h,{inversionAttempts:'attemptBoth'})}catch(e){return null}};
+  const res=tryD(1600)||tryD(800);cb(res&&res.data?res.data:null)};
+ img.onerror=()=>{URL.revokeObjectURL(url);toast('Не удалось прочитать изображение','err')};img.src=url}
+$('#uploadBtn').innerHTML=icon('image',16)+'Фото с QR';
+$('#uploadBtn').addEventListener('click',()=>$('#fileInput').click());
+$('#fileInput').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ decodeImageFile(f,v=>{if(v){burst(fx.w/2,fx.h/2,!!lookup(v));handleScan(v,'photo')}else{flashVP(false);beep('miss');toast('QR-код не найден на изображении','warn')}})});
+$('#manualForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#manualInput').value.trim();if(!v)return;burst(fx.w/2,fx.h/2,!!lookup(v));handleScan(v,'manual');$('#manualInput').value=''});
+
+/* ---------- скан ---------- */
+function handleScan(raw,source){const code=String(raw||'').trim();if(!code)return;const now=Date.now();
+ if(source==='camera'){if(code===cam.lastCode&&now-cam.lastAt<2500)return;cam.lastCode=code;cam.lastAt=now;cam.coolP=performance.now()+1500}
+ const p=lookup(code);history.unshift({code,pid:p?p.id:null,ts:now,source});history=history.slice(0,12);
+ ui.result={code,pid:p?p.id:null,source,ts:now};save();renderResult(true);renderHistory();flashVP(!!p);beep(p?'ok':'miss');
+ if(cam.on){clearTimeout(statusTimer);setStatus(p?'ok':'err',p?'Товар распознан ✓':'Код не привязан');statusTimer=setTimeout(()=>{if(cam.on)setStatus('run','Ищу QR-код…')},1500)}}
+function renderResult(anim){const box=$('#result'),r=ui.result;
+ if(!r){box.innerHTML=`<div class="res-empty">${icon('scan',44)}<b>Здесь появится товар</b><span>Привяжите любой QR к товару в каталоге — и сканер начнёт его пробивать</span></div>`;return}
+ const p=r.pid?byId(r.pid):null,meta=`<div class="res-meta"><span class="res-src">${esc(SRC[r.source]||'Скан')}</span><span>${rel(r.ts)}</span></div>`;
+ if(p){box.innerHTML=`<div class="${anim?'res-pop':''}" style="--acc:${p.acc}">${meta}
+  <div class="res-hero"><div class="res-emoji">${esc(p.emoji)}</div><div><div class="res-name">${esc(p.name)}</div><div class="res-cat">${esc(p.cat)}${p.sku?' · '+esc(p.sku):''}</div></div></div>
+  <div class="res-grid"><span class="res-price">${money(p.price)}</span><span style="display:flex;align-items:center;gap:9px">${badgeHtml(p)}<span class="stepper"><button type="button" data-ract="dec" aria-label="Убавить">${icon('minus',14)}</button><b data-rqty>${p.qty}</b><button type="button" data-ract="inc" aria-label="Добавить">${icon('plus',14)}</button></span></span></div>
+  <div class="res-code"><span class="lbl">QR</span><b title="${esc(r.code)}">${esc(r.code)}</b><button type="button" class="q-clear" data-ract="copy" title="Копировать содержимое">${icon('copy',15)}</button></div>
+  <div class="res-actions"><button type="button" class="btn primary" data-ract="open">${icon('box',16)}Карточка</button><button type="button" class="btn scan" data-ract="more">${icon('scan',16)}Привязать ещё QR</button></div></div>`}
+ else{box.innerHTML=`<div class="${anim?'res-pop':''}">${meta}<div class="res-title-miss">${icon('alert',19)}Код не привязан</div>
+  <div class="res-unknown-code">${esc(r.code)}</div><p class="res-note">Создайте товар с этим кодом или привяжите его к существующему — дальше он будет пробиваться.</p>
+  <div class="res-actions"><button type="button" class="btn primary" data-ract="bind">${icon('plus',16)}Создать товар</button><button type="button" class="btn scan" data-ract="attach">${icon('link',16)}К существующему</button><button type="button" class="btn ghost" data-ract="copy">${icon('copy',15)}</button></div></div>`}}
+$('#result').addEventListener('click',e=>{const b=e.target.closest('[data-ract]');if(!b||!ui.result)return;const r=ui.result,p=r.pid?byId(r.pid):null,a=b.dataset.ract;
+ if(a==='copy')copyText(r.code,'Содержимое QR скопировано');else if(a==='open'&&p)openDetail(p.id);else if(a==='more'&&p)openBind({mode:'product',id:p.id});else if(a==='bind')openEditor(null,r.code);else if(a==='attach')openPicker(r.code);else if((a==='inc'||a==='dec')&&p)patchQty(p.id,a==='inc'?1:-1)});
+function renderHistory(){const box=$('#histList');if(!history.length){box.innerHTML='<div class="hist-empty">Пока пусто — сделайте первый скан</div>';return}
+ box.innerHTML=history.map((h,i)=>{const p=h.pid?byId(h.pid):null;return`<button type="button" class="hist-item ${p?'ok':'miss'}" data-hi="${i}" title="${p?'Открыть карточку':'Привязать код'}"><span class="hist-dot"></span><span class="hist-name">${p?esc(p.name):esc(h.code)}</span><span class="hist-time">${rel(h.ts)}</span></button>`}).join('')}
+$('#histList').addEventListener('click',e=>{const b=e.target.closest('[data-hi]');if(!b)return;const h=history[+b.dataset.hi];if(!h)return;const p=h.pid?byId(h.pid):null;p?openDetail(p.id):openPicker(h.code)});
+$('#histClear').addEventListener('click',()=>{if(!history.length)return;history=[];save();renderHistory();toast('Журнал очищен','info')});
+setInterval(()=>{if(ui.view==='scan')renderHistory()},30e3);
+function renderDemo(){const row=$('#demoRow');row.querySelectorAll('.demo-chip').forEach(n=>n.remove());
+ products.slice(0,3).forEach(p=>{const b=document.createElement('button');b.type='button';b.className='demo-chip';b.dataset.code=primary(p);b.title=primary(p);b.innerHTML=`${esc(p.emoji)}<span>${esc(p.name)}</span>`;row.appendChild(b)});
+ const link=products.flatMap(p=>p.codes).find(c=>/^https?:\/\//.test(c.v));
+ if(link){const b=document.createElement('button');b.type='button';b.className='demo-chip link';b.dataset.code=link.v;b.title=link.v;b.innerHTML=`${icon('link',13)}<span>QR-ссылка с товара</span>`;row.appendChild(b)}
+ const u=document.createElement('button');u.type='button';u.className='demo-chip unknown';u.dataset.unknown='1';u.innerHTML='❓<span>Чужой QR</span>';row.appendChild(u)}
+$('#demoRow').addEventListener('click',e=>{const b=e.target.closest('.demo-chip');if(!b)return;const code=b.dataset.unknown?('KK-STRANGER-'+Math.random().toString(36).slice(2,6).toUpperCase()):b.dataset.code;burst(fx.w/2,fx.h/2,!!lookup(code));handleScan(code,'demo')});
+
+/* ---------- каталог ---------- */
+function visible(){let list=[...products];
+ if(prefs.cat!=='all')list=list.filter(p=>p.cat===prefs.cat);if(prefs.low)list=list.filter(p=>p.qty<=5);
+ if(ui.q){const q=ui.q.toLowerCase();list=list.filter(p=>(p.name+' '+p.sku+' '+p.cat+' '+p.codes.map(c=>c.v).join(' ')).toLowerCase().includes(q))}
+ const s=prefs.sort;list.sort((a,b)=>s==='name'?a.name.localeCompare(b.name,'ru'):s==='priceAsc'?a.price-b.price:s==='priceDesc'?b.price-a.price:s==='qtyAsc'?a.qty-b.qty:b.createdAt-a.createdAt);return list}
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target)}}),{threshold:.06});
+let prevStats={};
+function renderStats(){const units=products.reduce((s,p)=>s+p.qty,0),val=products.reduce((s,p)=>s+p.price*p.qty,0),low=products.filter(p=>p.qty<=5).length,codesN=products.reduce((s,p)=>s+p.codes.length,0);
+ const cats={};products.forEach(p=>cats[p.cat]=(cats[p.cat]||0)+1);const cn=Object.keys(cats).sort((a,b)=>cats[b]-cats[a]),cc={};cn.forEach((c,i)=>cc[c]=ACCENTS[i%ACCENTS.length]);const tot=products.length||1;
+ const stat=(cls,ic,v,l,k)=>`<div class="card stat-card ${cls}"><div class="stat-ico">${icon(ic,20)}</div><div><div class="stat-val${prevStats[k]!==undefined&&prevStats[k]!==v?' pulse':''}">${v}</div><div class="stat-lbl">${l}</div></div></div>`;
+ $('#statsGrid').innerHTML=stat('sc-lime','box',products.length,'Товаров · '+codesN+' QR','n')+stat('sc-cyan','layers',units,'Единиц на складе','u')+stat('sc-vio','coins',money(val),'Стоимость склада','v')+
+ `<button type="button" class="card stat-card sc-amb${prefs.low?' active':''}" id="lowStat" title="Показать товары с остатком ≤ 5"><div class="stat-ico">${icon('alert',20)}</div><div><div class="stat-val${prevStats.l!==undefined&&prevStats.l!==low?' pulse':''}">${low}</div><div class="stat-lbl">Мало / нет · фильтр</div></div></button>`+
+ (products.length?`<div class="card catbar-card"><div class="catbar-title">Категории</div><div class="catbar">${cn.map(c=>`<div class="catseg" style="width:${(cats[c]/tot*100).toFixed(1)}%;background:${cc[c]}" title="${esc(c)}: ${cats[c]}"></div>`).join('')}</div><div class="catlegend">${cn.map(c=>`<span class="leg-item"><i style="background:${cc[c]}"></i>${esc(c)} <b>${cats[c]}</b></span>`).join('')}</div></div>`:'');
+ prevStats={n:products.length,u:units,v:money(val),l:low};
+ const ls=$('#lowStat');if(ls)ls.addEventListener('click',()=>{prefs.low=!prefs.low;save();renderStats();renderChips();renderGrid()})}
+function renderChips(){const cats=[...new Set(products.map(p=>p.cat))].sort((a,b)=>a.localeCompare(b,'ru')),cnt=c=>products.filter(p=>p.cat===c).length;
+ $('#chips').innerHTML=`<button type="button" class="chip${prefs.cat==='all'&&!prefs.low?' active':''}" data-cat="all">Все <small>${products.length}</small></button>`+cats.map(c=>`<button type="button" class="chip${prefs.cat===c?' active':''}" data-cat="${esc(c)}">${esc(c)} <small>${cnt(c)}</small></button>`).join('')+(prefs.low?`<button type="button" class="chip low-on" data-cat="__lowclear">Остаток ≤ 5 ${icon('x',12)}</button>`:'')}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(!b)return;if(b.dataset.cat==='__lowclear')prefs.low=false;else prefs.cat=b.dataset.cat;save();renderChips();renderStats();renderGrid()});
+function cardHtml(p,i){const pc=primary(p);return`<article class="card pcard${sel.has(p.id)?' picked':''}" data-id="${p.id}" style="--acc:${p.acc};--i:${i}">
+ <div class="p-head"><div class="ptile">${esc(p.emoji)}<input type="checkbox" class="pick" data-act="pick" ${sel.has(p.id)?'checked':''} aria-label="Выбрать ${esc(p.name)}"></div>
+ <div class="pinfo"><div class="pname">${esc(p.name)}</div><div class="pmeta">${esc(p.cat)}${p.sku?' · '+esc(p.sku):''}</div></div>
+ <button type="button" class="miniqr" data-act="open" title="QR товара">${miniQr(p,64)}</button></div>
+ <div class="p-row"><span class="pprice">${money(p.price)}</span>${badgeHtml(p)}</div>
+ <div class="p-row"><span class="stepper"><button type="button" data-act="dec" aria-label="Убавить">${icon('minus',14)}</button><b data-qty>${p.qty}</b><button type="button" data-act="inc" aria-label="Добавить">${icon('plus',14)}</button></span>
+ <button type="button" class="pcode" data-act="copy" title="${esc(pc)}"><span>${esc(pc)}</span>${p.codes.length>1?`<i>+${p.codes.length-1}</i>`:''}${icon('copy',12)}</button></div>
+ <div class="p-actions"><button type="button" class="btn ghost sm" data-act="open">${icon('box',14)}Карточка</button><button type="button" class="icon-btn" data-act="bindscan" title="Сканировать и привязать QR">${icon('scan',15)}</button><button type="button" class="icon-btn" data-act="edit" title="Редактировать">${icon('pen',15)}</button><button type="button" class="icon-btn del" data-act="del" title="Удалить">${icon('trash',15)}</button></div></article>`}
+function renderGrid(opts={}){const list=visible(),grid=$('#grid'),empty=$('#empty'),stagger=opts.stagger&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+ grid.classList.toggle('stagger',!!stagger);grid.innerHTML=list.map((p,i)=>cardHtml(p,i)).join('');
+ if(stagger)grid.querySelectorAll('.pcard').forEach(c=>io.observe(c));
+ if(opts.flashId){const c=grid.querySelector(`[data-id="${opts.flashId}"]`);if(c){c.classList.add('in','flash');setTimeout(()=>c.classList.remove('flash'),1300)}}
+ if(!list.length){empty.hidden=false;
+  if(!products.length){empty.innerHTML=`${icon('box',46)}<h3>Каталог пуст</h3><p>Добавьте товар и привяжите к нему QR с упаковки — сканер сразу начнёт его пробивать.</p><div class="empty-actions"><button type="button" class="btn primary" id="emptyAdd">${icon('plus',16)}Добавить товар</button><button type="button" class="btn ghost" id="emptySeed">${icon('spark',16)}Демо-товары</button></div>`;
+   $('#emptyAdd').addEventListener('click',()=>openEditor(null));$('#emptySeed').addEventListener('click',()=>{products=seed();normalize();save();renderAll({stagger:true});toast('Демо-товары загружены','ok')})}
+  else{empty.innerHTML=`${icon('scan',46)}<h3>Ничего не найдено</h3><p>Попробуйте другой запрос или сбросьте фильтры.</p><div class="empty-actions"><button type="button" class="btn ghost" id="emptyReset">${icon('refresh',15)}Сбросить фильтры</button></div>`;
+   $('#emptyReset').addEventListener('click',()=>{prefs.cat='all';prefs.low=false;ui.q='';$('#q').value='';$('#qClear').hidden=true;save();renderChips();renderStats();renderGrid()})}}
+ else empty.hidden=true;updateBulk()}
+$('#grid').addEventListener('click',e=>{const card=e.target.closest('.pcard');if(!card)return;const p=byId(card.dataset.id);if(!p)return;const a=e.target.closest('[data-act]');
+ if(a){const act=a.dataset.act;if(act==='pick')return;if(act==='open')openDetail(p.id);else if(act==='edit')openEditor(p.id);else if(act==='bindscan')openBind({mode:'product',id:p.id});else if(act==='del')removeProducts([p.id]);else if(act==='copy')copyText(primary(p),'Код скопирован');else if(act==='inc')patchQty(p.id,1);else if(act==='dec')patchQty(p.id,-1);return}
+ if(e.target.closest('.pick'))return;openDetail(p.id)});
+$('#grid').addEventListener('change',e=>{const cb=e.target.closest('.pick');if(!cb)return;const card=cb.closest('.pcard'),id=card.dataset.id;cb.checked?sel.add(id):sel.delete(id);card.classList.toggle('picked',cb.checked);updateBulk()});
+function updateBulk(){const vis=visible(),all=vis.length>0&&vis.every(p=>sel.has(p.id)),sa=$('#selAll');sa.checked=all;sa.indeterminate=!all&&vis.some(p=>sel.has(p.id));$('#bulkInfo').hidden=sel.size===0;$('#bulkCount').textContent=sel.size+' выбрано'}
+$('#selAll').addEventListener('change',e=>{const vis=visible();e.target.checked?vis.forEach(p=>sel.add(p.id)):vis.forEach(p=>sel.delete(p.id));renderGrid()});
+$('#bulkDel').addEventListener('click',()=>removeProducts([...sel]));
+$('#bulkClear').addEventListener('click',()=>{sel.clear();renderGrid()});
+$('#q').addEventListener('input',e=>{ui.q=e.target.value;$('#qClear').hidden=!ui.q;renderGrid()});
+$('#qClear').addEventListener('click',()=>{ui.q='';$('#q').value='';$('#qClear').hidden=true;renderGrid();$('#q').focus()});
+$('#sort').addEventListener('change',e=>{prefs.sort=e.target.value;save();renderGrid()});
+$('#exportBtn').innerHTML=icon('download',16)+'Экспорт JSON';
+$('#exportBtn').addEventListener('click',()=>{if(!products.length){toast('Каталог пуст','warn');return}dl(new Blob([JSON.stringify({app:'kuarkod',version:2,exportedAt:new Date().toISOString(),products},null,2)],{type:'application/json'}),'kuarkod-catalog.json');toast('Каталог экспортирован','ok')});
+$('#addBtn').innerHTML=icon('plus',17)+'Добавить товар';
+$('#addBtn').addEventListener('click',()=>openEditor(null));
+function patchQty(id,d){const p=byId(id);if(!p)return;const old=p.qty;p.qty=Math.max(0,p.qty+d);if(old===p.qty)return;save();
+ const card=$('#grid').querySelector(`[data-id="${id}"]`);if(card){card.querySelector('[data-qty]').textContent=p.qty;const b=card.querySelector('[data-badge]');if(b)b.outerHTML=badgeHtml(p)}
+ if(ui.result&&ui.result.pid===id){const q=$('#result').querySelector('[data-rqty]');if(q)q.textContent=p.qty;const b=$('#result').querySelector('[data-badge]');if(b)b.outerHTML=badgeHtml(p)}
+ if(ui.drawer&&ui.drawer.mode==='detail'&&ui.drawer.id===id){const q=$('#drawer').querySelector('[data-dqty]');if(q)q.textContent=p.qty;const b=$('#drawer').querySelector('[data-badge]');if(b)b.outerHTML=badgeHtml(p)}
+ renderStats();if(prefs.low)renderGrid()}
+function removeProducts(ids){const stash=[];ids.forEach(id=>{const i=products.findIndex(p=>p.id===id);if(i>-1)stash.push({p:products[i],i})});if(!stash.length)return;stash.sort((a,b)=>a.i-b.i);
+ products=products.filter(p=>!ids.includes(p.id));ids.forEach(id=>sel.delete(id));if(ui.drawer&&ids.includes(ui.drawer.id))closeDrawer();save();renderAll();
+ toast(stash.length===1?`«${stash[0].p.name}» удалён`:`Удалено товаров: ${stash.length}`,'err',{label:'Отменить',fn:()=>{stash.forEach(({p,i})=>products.splice(Math.min(i,products.length),0,p));save();renderAll({flashId:stash[0].p.id});beep('save')}})}
+function afterBind(code,p){if(ui.result&&ui.result.code.toLowerCase()===code.toLowerCase()){ui.result={code,pid:p.id,source:'bind',ts:Date.now()};renderResult(true)}
+ const h=history.find(x=>!x.pid&&x.code.toLowerCase()===code.toLowerCase());if(h)h.pid=p.id;renderHistory()}
+
+/* ---------- drawer ---------- */
+const drawer=$('#drawer'),backdrop=$('#backdrop');
+function updateLock(){document.body.classList.toggle('locked',!!ui.drawer||!!ui.modal)}
+function openDrawer(){ui.lastFocus=document.activeElement;backdrop.classList.add('open');drawer.classList.add('open');updateLock();setTimeout(()=>{const f=drawer.querySelector('input,button.btn');if(f)f.focus()},90)}
+function closeDrawer(){if(!ui.drawer)return;ui.drawer=null;ui.form=null;ui.pendingBind=null;backdrop.classList.remove('open');drawer.classList.remove('open');updateLock();if(ui.lastFocus&&ui.lastFocus.isConnected)ui.lastFocus.focus()}
+backdrop.addEventListener('click',closeDrawer);
+function codeItemHtml(c,i,ctx){const[o,t]=ORIGIN[c.src]||ORIGIN.manual;const can=!!qrMatrix(c.v);
+ return`<div class="code-item" data-ci="${i}"><div class="ci-qr">${can?qrSVG(c.v,44):icon('link',16)}</div><div class="ci-main"><div class="ci-val" title="${esc(c.v)}">${esc(c.v)}</div><span class="origin ${o}">${t}</span></div><div class="ci-acts"><button type="button" class="icon-btn sm" data-${ctx}act="copy" data-ci="${i}" title="Копировать">${icon('copy',13)}</button>${ctx==='c'&&i>0?`<button type="button" class="icon-btn sm" data-cact="remove" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}${ctx==='d'?`<button type="button" class="icon-btn sm" data-dact="cpng" data-ci="${i}" title="Скачать PNG">${icon('download',13)}</button>${i>0?`<button type="button" class="icon-btn sm" data-dact="crem" data-ci="${i}" title="Убрать код">${icon('x',13)}</button>`:''}`:''}</div></div>`}
+function openDetail(id){const p=byId(id);if(!p)return;ui.drawer={mode:'detail',id};drawer.classList.remove('mode-edit');const rv=renderable(p);
+ drawer.innerHTML=`<div class="drawer-head"><div><div class="dh-title">Карточка товара</div><div class="dh-sub">${p.codes.length} QR привязано · распознается любой из них</div></div><button type="button" class="icon-btn" data-dact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
+ <div class="drawer-body" style="--acc:${p.acc}">
+  <div class="d-hero"><div class="d-emoji">${esc(p.emoji)}</div><div><div class="d-name">${esc(p.name)}</div><span class="d-cat">${esc(p.cat)}</span></div></div>
+  <div class="qr-paper">${rv?qrSVG(rv,240):`<div class="qr-fallback">${esc(trunc(primary(p),160))}</div>`}<div class="qr-cap">${esc(trunc(rv||primary(p),44))}</div><div class="qr-hint">${rv?'этот QR можно печатать и сканировать':'код слишком длинный для отрисовки, но распознаётся'}</div></div>
+  <div class="d-rows">
+   <div class="d-row"><span class="lbl">Цена</span><span class="val d-price">${money(p.price)}</span></div>
+   <div class="d-row"><span class="lbl">Остаток</span><span class="val">${badgeHtml(p)}<span class="stepper"><button type="button" data-dact="dec">${icon('minus',14)}</button><b data-dqty>${p.qty}</b><button type="button" data-dact="inc">${icon('plus',14)}</button></span></span></div>
+   <div class="d-row"><span class="lbl">Артикул</span><span class="val mono">${esc(p.sku||'—')}</span></div>
+   <div class="d-row"><span class="lbl">Добавлен</span><span class="val">${new Date(p.createdAt).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})}</span></div>
+  </div>
+  ${p.desc?`<div class="d-desc">${esc(p.desc)}</div>`:''}
+  <div class="sec-title">${icon('link',14)}Привязанные QR-коды</div>
+  <div class="codes-list" style="margin-bottom:14px">${p.codes.map((c,i)=>codeItemHtml(c,i,'d')).join('')}</div>
+  <div class="d-actions">
+   <button type="button" class="btn scan block" data-dact="bindscan">${icon('scan',17)}Сканировать и привязать ещё QR</button>
+   <div class="d-actions-row"><button type="button" class="btn ghost" data-dact="png">${icon('download',15)}PNG</button><button type="button" class="btn ghost" data-dact="svg">${icon('download',15)}SVG</button><button type="button" class="btn soft" data-dact="copy">${icon('copy',15)}Код</button></div>
+   <button type="button" class="btn primary block" data-dact="edit">${icon('pen',16)}Редактировать</button>
+   <button type="button" class="btn danger block" data-dact="del">${icon('trash',16)}Удалить товар</button>
+  </div></div>`;openDrawer()}
+function openEditor(id,prefillCode){const p=id?byId(id):null;if(id&&!p)return;
+ ui.drawer={mode:'edit',id:id||null};drawer.classList.add('mode-edit');
+ ui.form={emoji:p?p.emoji:'📦',acc:p?p.acc:ACCENTS[products.length%ACCENTS.length],codes:p?p.codes.map(c=>({...c})):(prefillCode?[{v:prefillCode,src:'scan',ts:Date.now()}]:[])};
+ ui.pendingBind=(!id&&prefillCode)?prefillCode:null;
+ const cats=[...new Set(products.map(x=>x.cat))].sort((a,b)=>a.localeCompare(b,'ru'));
+ drawer.innerHTML=`<div class="drawer-head"><div><div class="dh-title">${p?'Редактирование':'Новый товар'}</div><div class="dh-sub">${prefillCode&&!p?'Код из сканера уже подставлен':'Название, цена — и привяжите QR кнопкой сканирования'}</div></div><button type="button" class="icon-btn" data-dact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
+ <div class="drawer-body"><form class="pform" id="pform" novalidate>
+  <div class="f-group"><label class="f-label" for="f-name">Название <i>*</i></label><input class="f-input" id="f-name" maxlength="80" value="${esc(p?p.name:'')}" placeholder="Например: Наушники TWS Pulse Air" autocomplete="off"><span class="f-hint" data-err="name"></span></div>
+  <div class="f-row2"><div class="f-group"><label class="f-label" for="f-price">Цена, Br</label><input class="f-input" id="f-price" inputmode="decimal" value="${p?String(p.price).replace('.',','):''}" placeholder="0,00"></div><div class="f-group"><label class="f-label" for="f-qty">Количество</label><input class="f-input" id="f-qty" type="number" min="0" step="1" value="${p?p.qty:'1'}"></div></div>
+  <div class="f-row2"><div class="f-group"><label class="f-label" for="f-cat">Категория</label><input class="f-input" id="f-cat" list="catlist" maxlength="30" value="${esc(p?p.cat:'')}" placeholder="Электроника…" autocomplete="off"><datalist id="catlist">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div><div class="f-group"><label class="f-label" for="f-sku">Артикул</label><input class="f-input" id="f-sku" maxlength="20" value="${esc(p?p.sku:'')}" placeholder="Необязательно" autocomplete="off"></div></div>
+  <div class="bind-box">
+   <div class="bind-title">${icon('scan',17)}QR-коды товара</div>
+   <p class="bind-sub">Поднесите любой QR с упаковки — содержимое запомнится. Можно несколько: распознается любой.</p>
+   <div class="codes-list" id="codesList"></div>
+   <div class="bind-acts"><button type="button" class="btn scan" data-dact="bindscan">${icon('video',17)}Сканировать QR с товара</button><button type="button" class="btn ghost" data-dact="gen">${icon('dice',16)}Сгенерировать свой</button></div>
+   <div class="manual-add"><input id="f-manualcode" maxlength="2048" placeholder="или вставьте содержимое QR вручную" spellcheck="false" autocomplete="off"><button type="button" class="btn ghost sm" data-dact="manualadd">Добавить</button></div>
+   <span class="f-hint" id="codesHint"></span>
+  </div>
+  <div class="f-group"><label class="f-label" for="f-desc">Описание</label><textarea class="f-input" id="f-desc" maxlength="400" placeholder="Пара строк о товаре…">${esc(p?p.desc:'')}</textarea></div>
+  <details class="opt-details"><summary>${icon('spark',15)}Вид карточки: иконка и цвет · необязательно<span class="chev">${icon('chev',15)}</span></summary><div class="opt-body">
+   <div class="emoji-grid">${EMOJIS.map(e=>`<button type="button" class="em-btn${e===ui.form.emoji?' active':''}" data-emoji="${e}">${e}</button>`).join('')}</div>
+   <div class="accent-row">${ACCENTS.map(c=>`<button type="button" class="acc-btn${c===ui.form.acc?' active':''}" style="--c:${c};background:${c}" data-acc="${c}" aria-label="Цвет"></button>`).join('')}</div>
+  </div></details>
+  <div class="f-actions"><button type="submit" class="btn primary">${icon('check',17)}${p?'Сохранить изменения':'Добавить товар'}</button><button type="button" class="btn ghost" data-dact="close">Отмена</button></div>
+ </form></div>`;
+ renderCodesList();openDrawer();setTimeout(()=>{const n=$('#f-name');if(n&&!p)n.focus()},120)}
+function renderCodesList(newLast){const box=$('#codesList');if(!box||!ui.form)return;const cs=ui.form.codes;
+ box.innerHTML=cs.length?cs.map((c,i)=>codeItemHtml(c,i,'c')).join(''):'<div class="codes-empty">Кодов пока нет. Отсканируйте QR с товара или сгенерируйте встроенный.<br>Если сохранить без кода — создадим встроенный автоматически.</div>';
+ if(newLast&&box.lastElementChild)box.lastElementChild.classList.add('new');
+ const h=$('#codesHint');if(h){h.className='f-hint'+(cs.length?' ok':'');h.textContent=cs.length?`Привязано кодов: ${cs.length} — сканер узнает товар по любому из них`:'Без привязанного кода товар не будет распознаваться при сканировании'}}
+function formAddCode(v,src){v=String(v||'').trim();if(!v)return false;
+ if(ui.form.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){toast('Этот код уже в списке товара','warn');return false}
+ const other=codeOwner(v,ui.drawer.id);if(other){toast(`Код уже привязан к «${other.name}» — уберите его там или используйте другой`,'warn');return false}
+ ui.form.codes.push({v,src,ts:Date.now()});renderCodesList(true);beep('save');return true}
+drawer.addEventListener('keydown',e=>{if(e.target.id==='f-manualcode'&&e.key==='Enter'){e.preventDefault();const v=e.target.value;if(formAddCode(v,'manual'))e.target.value=''}});
+drawer.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();saveForm()});
+drawer.addEventListener('click',e=>{
+ const em=e.target.closest('[data-emoji]');if(em&&ui.form){ui.form.emoji=em.dataset.emoji;drawer.querySelectorAll('.em-btn').forEach(b=>b.classList.toggle('active',b===em));return}
+ const ac=e.target.closest('[data-acc]');if(ac&&ui.form){ui.form.acc=ac.dataset.acc;drawer.querySelectorAll('.acc-btn').forEach(b=>b.classList.toggle('active',b===ac));return}
+ const ca=e.target.closest('[data-cact]');if(ca&&ui.form){const i=+ca.dataset.ci,c=ui.form.codes[i];if(!c)return;
+  if(ca.dataset.cact==='copy')copyText(c.v,'Код скопирован');
+  else if(ca.dataset.cact==='remove'){ui.form.codes.splice(i,1);renderCodesList();toast('Код убран из списка','info')}return}
+ const b=e.target.closest('[data-dact]');if(!b||!ui.drawer)return;const act=b.dataset.dact,id=ui.drawer.id,p=id?byId(id):null;
+ if(act==='close')closeDrawer();
+ else if(act==='bindscan'){if(ui.drawer.mode==='edit')openBind({mode:'form'});else if(p)openBind({mode:'product',id:p.id})}
+ else if(act==='gen'&&ui.form)formAddCode(genCode(),'gen');
+ else if(act==='manualadd'&&ui.form){const inp=$('#f-manualcode');if(inp&&formAddCode(inp.value,'manual'))inp.value=''}
+ else if(act==='edit'&&p)openEditor(p.id);
+ else if(act==='del'&&p)removeProducts([p.id]);
+ else if(act==='copy'&&p)copyText(primary(p),'Код скопирован');
+ else if(act==='png'&&p)dlPNG(renderable(p)||primary(p));
+ else if(act==='svg'&&p)dlSVG(renderable(p)||primary(p));
+ else if(act==='cpng'&&p){const c=p.codes[+b.dataset.ci];if(c)dlPNG(c.v)}
+ else if(act==='crem'&&p){const i=+b.dataset.ci,c=p.codes[i];if(!c||p.codes.length<2)return;p.codes.splice(i,1);save();renderAll();openDetail(p.id);toast('Код отвязан','err',{label:'Отменить',fn:()=>{const pp=byId(p.id);if(pp){pp.codes.splice(Math.min(i,pp.codes.length),0,c);save();renderAll();if(ui.drawer&&ui.drawer.id===p.id)openDetail(p.id)}}})}
+ else if(act==='inc'&&p)patchQty(p.id,1);else if(act==='dec'&&p)patchQty(p.id,-1)});
+function saveForm(){const g=id=>drawer.querySelector('#'+id);
+ const name=g('f-name').value.trim(),cat=g('f-cat').value.trim()||'Разное',price=Math.max(0,parseFloat((g('f-price').value||'0').replace(',','.'))||0),qty=Math.max(0,Math.round(parseFloat(g('f-qty').value)||0)),sku=g('f-sku').value.trim(),desc=g('f-desc').value.trim();
+ let bad=null;const fail=(id,msg)=>{const el=g('f-'+id);el.classList.add('err');const h=drawer.querySelector(`[data-err="${id}"]`);if(h){h.textContent=msg;h.className='f-hint err'}if(!bad)bad=el};
+ if(!name)fail('name','Введите название товара');
+ let codes=ui.form.codes.map(c=>({...c}));const seen=new Set();codes=codes.filter(c=>{const k=c.v.toLowerCase();if(seen.has(k))return false;seen.add(k);return true});
+ const conflict=codes.map(c=>codeOwner(c.v,ui.drawer.id)).find(Boolean);
+ if(conflict){const h=$('#codesHint');h.className='f-hint err';h.textContent=`Один из кодов уже у «${conflict.name}» — уберите его`;bad=bad||g('f-name')}
+ if(bad){const f=drawer.querySelector('.pform');f.classList.add('shake');setTimeout(()=>f.classList.remove('shake'),450);bad.focus();toast('Проверьте выделенные поля','warn');return}
+ let autoGen=false;if(!codes.length){codes=[{v:genCode(),src:'gen',ts:Date.now()}];autoGen=true}
+ const editingId=ui.drawer.id,bindCode=ui.pendingBind;let saved;
+ if(editingId){const p=byId(editingId);Object.assign(p,{name,cat,price:Math.round(price*100)/100,qty,sku,desc,codes,emoji:ui.form.emoji,acc:ui.form.acc});saved=p}
+ else{saved={id:uid(),name,cat,price:Math.round(price*100)/100,qty,sku,desc,codes,emoji:ui.form.emoji,acc:ui.form.acc,createdAt:Date.now()};products.unshift(saved)}
+ if(bindCode)afterBind(bindCode,saved);
+ save();closeDrawer();renderAll({flashId:saved.id});beep('save');
+ toast(autoGen?'Товар добавлен · создан встроенный QR (скачать — в карточке)':(bindCode?`QR привязан: «${name}»`:(editingId?'Изменения сохранены':'Товар добавлен · QR готов')),'ok');
+ const badge=$('#tabCat .tab-badge');if(badge){badge.classList.remove('pulse');void badge.offsetWidth;badge.classList.add('pulse')}}
+drawer.addEventListener('input',e=>{if(e.target.classList.contains('err')){e.target.classList.remove('err');const h=drawer.querySelector(`[data-err="${e.target.id.slice(2)}"]`);if(h){h.textContent='';h.className='f-hint'}}});
+
+/* ---------- модальная система: привязка сканом / выбор товара ---------- */
+const modal=$('#modal'),mBackdrop=$('#modalBackdrop');
+const bind={stream:null,raf:null,on:false,devices:[],mirrored:false,lastCode:'',lastAt:0,nextDec:0,decN:0,w:0,h:0,corners:null,closeT:null,msgT:null,target:null};
+const bCap=document.createElement('canvas'),bCapCtx=bCap.getContext('2d',{willReadFrequently:true});
+function openModal(kind){ui.lastFocusM=document.activeElement;ui.modal={kind};mBackdrop.classList.add('open');modal.classList.add('open');updateLock()}
+function closeModal(){if(!ui.modal)return;stopBind();clearTimeout(bind.closeT);clearTimeout(bind.msgT);ui.modal=null;mBackdrop.classList.remove('open');modal.classList.remove('open');modal.innerHTML='';updateLock();if(ui.lastFocusM&&ui.lastFocusM.isConnected)ui.lastFocusM.focus()}
+mBackdrop.addEventListener('click',closeModal);
+function bStatus(k,t){const c=$('#bstatus');if(c){c.className='status-chip'+(k?' st-'+k:'');c.querySelector('span:last-child').textContent=t}}
+function sizeBfx(){const vp=$('#bvp'),cv=$('#bfx');if(!vp||!cv||!ui.modal||ui.modal.kind!=='bind')return;const r=vp.getBoundingClientRect();if(r.width<2)return;const dpr=Math.min(2,devicePixelRatio||1);bind.w=r.width;bind.h=r.height;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0)}
+function openBind(target){stopCamera();bind.target=target;const p=target.mode==='product'?byId(target.id):null;if(target.mode==='product'&&!p)return;
+ modal.innerHTML=`<div class="modal-card"><div class="modal-head"><div><div class="dh-title">Сканируйте QR товара</div><div class="dh-sub">${target.mode==='form'?'код привяжется к создаваемому товару':'к «'+esc(p.name)+'»'} · подойдёт любой QR: ссылка, номер, текст</div></div><button type="button" class="icon-btn" data-mact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
+ <div class="modal-body">
+  <div class="viewport" id="bvp"><video id="bcam" autoplay playsinline muted></video><canvas id="bfx"></canvas><span class="corner c-tl"></span><span class="corner c-tr"></span><span class="corner c-bl"></span><span class="corner c-br"></span><div class="laser"></div><div class="cam-off">${icon('video',44)}<b>Запуск камеры…</b><span>если камера недоступна — фото или ручной ввод ниже</span></div></div>
+  <span class="status-chip st-wait" id="bstatus"><span class="dot"></span><span>Запуск камеры…</span></span>
+  <div id="bmsg"></div>
+  <div class="scan-controls" style="margin-top:0"><button type="button" class="btn ghost" data-mact="switch" id="bswitch" hidden>${icon('refresh',15)}Сменить</button><button type="button" class="btn ghost" data-mact="photo">${icon('image',15)}Фото с QR</button><input type="file" id="bfile" accept="image/*" hidden><form class="manual-form" id="bmanualForm"><input id="bmanual" placeholder="или введите содержимое QR" autocomplete="off" spellcheck="false"><button type="submit" class="btn soft">Привязать</button></form></div>
+  <button type="button" class="btn ghost block" data-mact="close">Отмена</button>
+ </div></div>`;
+ openModal('bind');sizeBfx();startBind();
+ $('#bfile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;decodeImageFile(f,v=>{if(v)bindCapture(v,'scan');else{bShowMsg('warn','QR не найден на фото','Попробуйте другое фото или введите код вручную');beep('miss')}})});
+ $('#bmanualForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#bmanual').value.trim();if(v){bindCapture(v,'manual');$('#bmanual').value=''}})}
+async function startBind(deviceId){const v=$('#bcam');if(!v)return;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){bStatus('err','Камера недоступна');const off=$('#bvp .cam-off');if(off){off.querySelector('b').textContent='Камера недоступна';off.querySelector('span').textContent='Используйте фото или ручной ввод'}return}
+ bStatus('wait','Запуск камеры…');
+ try{const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:deviceId?{deviceId:{exact:deviceId},width:{ideal:1280},height:{ideal:720}}:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}});
+  if(!ui.modal||ui.modal.kind!=='bind'){stream.getTracks().forEach(t=>t.stop());return}
+  bind.stream=stream;v.srcObject=stream;await v.play().catch(()=>{});
+  const st=stream.getVideoTracks()[0]?stream.getVideoTracks()[0].getSettings():{};bind.mirrored=st.facingMode==='user';v.style.transform=bind.mirrored?'scaleX(-1)':'none';
+  bind.on=true;$('#bvp').classList.add('scanning');sizeBfx();bStatus('run','Поднесите QR-код к камере');ensureBindLoop();
+  try{bind.devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const sw=$('#bswitch');if(sw)sw.hidden=bind.devices.length<2}catch(e){}
+ }catch(e){bStatus('err','Нет доступа к камере');const off=$('#bvp .cam-off');if(off){off.querySelector('b').textContent='Камера недоступна';off.querySelector('span').textContent='Разрешите доступ или используйте фото / ручной ввод'}toast('Камера недоступна — привяжите код по фото или вручную','warn')}}
+function stopBind(){bind.on=false;if(bind.raf!=null){cancelAnimationFrame(bind.raf);bind.raf=null}if(bind.stream){bind.stream.getTracks().forEach(t=>t.stop());bind.stream=null}bind.corners=null;const v=$('#bcam');if(v)v.srcObject=null}
+function ensureBindLoop(){if(bind.raf==null)bind.raf=requestAnimationFrame(bindTick)}
+function bindTick(t){bind.raf=null;const cv=$('#bfx'),v=$('#bcam');if(!cv||!v||!ui.modal||ui.modal.kind!=='bind')return;const ctx=cv.getContext('2d');ctx.clearRect(0,0,bind.w,bind.h);
+ if(bind.corners&&bind.corners.until>t){const a=(bind.corners.until-t)/900,W=v.videoWidth,H=v.videoHeight,k=W/bCap.width,s=Math.max(bind.w/W,bind.h/H),ox=(bind.w-W*s)/2,oy=(bind.h-H*s)/2;
+  const mp=p=>{let x=p.x*k*s+ox,y=p.y*k*s+oy;if(bind.mirrored)x=bind.w-x;return{x,y}};
+  ctx.save();ctx.globalAlpha=Math.max(0,a);ctx.strokeStyle='#3BE9A0';ctx.lineWidth=3;ctx.shadowColor='#3BE9A0';ctx.shadowBlur=14;const pts=bind.corners.pts.map(mp);ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<4;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.stroke();ctx.restore()}else bind.corners=null;
+ if(bind.on&&!document.hidden&&t>bind.nextDec&&v.readyState>=2&&v.videoWidth>0){bind.nextDec=t+140;bind.decN++;
+  const cw=Math.min(bind.decN%5===0?1280:640,v.videoWidth),ch=Math.round(v.videoHeight*cw/v.videoWidth);
+  if(bCap.width!==cw||bCap.height!==ch){bCap.width=cw;bCap.height=ch}
+  bCapCtx.drawImage(v,0,0,cw,ch);
+  try{const img=bCapCtx.getImageData(0,0,cw,ch),res=window.jsQR?jsQR(img.data,cw,ch,{inversionAttempts:'attemptBoth'}):null;
+   if(res&&res.data){const now=Date.now();if(res.data!==bind.lastCode||now-bind.lastAt>2500){bind.lastCode=res.data;bind.lastAt=now;const L=res.location;bind.corners={pts:[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner],until:t+900};bindCapture(res.data,'scan')}}}catch(e){}}
+ if(bind.on||bind.corners)ensureBindLoop()}
+function bShowMsg(kind,title,val,withBtn){const box=$('#bmsg');if(!box)return;clearTimeout(bind.msgT);
+ box.innerHTML=`<div class="bind-msg ${kind}">${icon(kind==='ok'?'check':'alert',18)}<div style="flex:1;min-width:0"><b>${esc(title)}</b>${val?`<div class="val">${esc(val)}</div>`:''}${withBtn?`<button type="button" class="btn ghost sm" data-mact="msgok">Понятно, сканирую дальше</button>`:''}</div></div>`;
+ if(!withBtn&&kind==='warn')bind.msgT=setTimeout(()=>{if(box.firstChild)box.innerHTML=''},4500)}
+function bindCapture(raw,src){const v=String(raw||'').trim();if(!v||!bind.target)return;
+ const tgt=bind.target;
+ if(tgt.mode==='form'){if(!ui.form){closeModal();return}
+  if(ui.form.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){bShowMsg('warn','Этот код уже привязан к товару',v,true);beep('miss');return}
+  const other=codeOwner(v,ui.drawer?ui.drawer.id:null);if(other){bShowMsg('warn',`Код уже у «${other.name}»`,v,true);beep('miss');return}
+  ui.form.codes.push({v,src,ts:Date.now()});renderCodesList(true);beep('ok');bStatus('ok','Код запомнен ✓');bShowMsg('ok','QR запомнен и привязан',v);
+  const vp=$('#bvp');if(vp)vp.classList.add('flash-ok');clearTimeout(bind.closeT);bind.closeT=setTimeout(closeModal,750)}
+ else{const p=byId(tgt.id);if(!p){closeModal();return}
+  if(p.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){bShowMsg('warn','Этот код уже у этого товара',v,true);beep('miss');return}
+  const other=codeOwner(v,p.id);if(other){bShowMsg('warn',`Код уже у «${other.name}»`,v,true);beep('miss');return}
+  p.codes.push({v,src,ts:Date.now()});save();afterBind(v,p);renderAll({flashId:p.id});if(ui.drawer&&ui.drawer.mode==='detail'&&ui.drawer.id===p.id)openDetail(p.id);
+  beep('ok');bStatus('ok','Код привязан ✓');bShowMsg('ok',`Привязано к «${p.name}»`,v);const vp=$('#bvp');if(vp)vp.classList.add('flash-ok');
+  clearTimeout(bind.closeT);bind.closeT=setTimeout(()=>{closeModal();toast(`QR привязан к «${p.name}» — теперь сканер его пробивает`,'ok')},750)}}
+modal.addEventListener('click',e=>{const b=e.target.closest('[data-mact]');if(b){const a=b.dataset.mact;
+ if(a==='close')closeModal();
+ else if(a==='msgok'){const box=$('#bmsg');if(box)box.innerHTML='';bind.lastCode='';bStatus('run','Поднесите QR-код к камере')}
+ else if(a==='photo'){const f=$('#bfile');if(f)f.click()}
+ else if(a==='switch'){if(!bind.devices.length)return;const v=$('#bcam');const cur=bind.stream&&bind.stream.getVideoTracks()[0]?bind.stream.getVideoTracks()[0].getSettings().deviceId:null;const i=bind.devices.findIndex(d=>d.deviceId===cur);stopBind();const vp=$('#bvp');if(vp)vp.classList.remove('scanning');startBind(bind.devices[(i+1)%bind.devices.length].deviceId)}
+ else if(a==='pick'){const p=byId(b.dataset.pid);const code=ui.modal&&ui.modal.code;if(!p||!code)return;
+  if(p.codes.some(c=>c.v.toLowerCase()===code.toLowerCase())){toast('Этот код уже у данного товара','warn');return}
+  p.codes.push({v:code,src:'scan',ts:Date.now()});save();afterBind(code,p);closeModal();renderAll({flashId:p.id});beep('ok');toast(`Код привязан к «${p.name}»`,'ok')}
+ else if(a==='create'){const code=ui.modal&&ui.modal.code;closeModal();openEditor(null,code)}
+ return}
+ const pi=e.target.closest('.pick-item');if(pi&&ui.modal&&ui.modal.kind==='pick'){const p=byId(pi.dataset.pid),code=ui.modal.code;if(!p)return;
+  if(p.codes.some(c=>c.v.toLowerCase()===code.toLowerCase())){toast('Этот код уже у данного товара','warn');return}
+  p.codes.push({v:code,src:'scan',ts:Date.now()});save();afterBind(code,p);closeModal();renderAll({flashId:p.id});beep('ok');toast(`Код привязан к «${p.name}»`,'ok')}});
+function openPicker(code){ui.modal={kind:'pick',code};
+ modal.innerHTML=`<div class="modal-card"><div class="modal-head"><div><div class="dh-title">Привязать код к товару</div><div class="dh-sub">выберите товар — код добавится к его списку QR</div></div><button type="button" class="icon-btn" data-mact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
+ <div class="modal-body"><div class="pick-code">${esc(code)}</div>
+ <div class="search-box">${icon('scan',16)}<input id="pickQ" placeholder="Найти товар…" autocomplete="off"></div>
+ <div class="pick-list" id="pickList"></div>
+ <button type="button" class="btn primary block" data-mact="create">${icon('plus',16)}Создать новый товар с этим кодом</button></div></div>`;
+ openModal('pick');ui.modal={kind:'pick',code};renderPickList('');setTimeout(()=>{const q=$('#pickQ');if(q)q.focus()},100)}
+function renderPickList(q){const box=$('#pickList');if(!box||!ui.modal)return;q=(q||'').toLowerCase();
+ const list=products.filter(p=>!q||(p.name+' '+p.cat+' '+p.sku).toLowerCase().includes(q)).slice(0,40);
+ box.innerHTML=list.length?list.map(p=>`<button type="button" class="pick-item" data-pid="${p.id}" style="--acc:${p.acc}"><span class="em">${esc(p.emoji)}</span><span style="flex:1;min-width:0"><span class="nm">${esc(p.name)}</span><br><span class="mt">${esc(p.cat)} · ${p.codes.length} QR · ${money(p.price)}</span></span><span class="go">${icon('arrow',16)}</span></button>`).join(''):'<div class="codes-empty">Товары не найдены — создайте новый с этим кодом</div>'}
+modal.addEventListener('input',e=>{if(e.target.id==='pickQ')renderPickList(e.target.value)});
+
+/* ---------- навигация / клавиши ---------- */
+function switchView(v,skipHash){if(v!=='scan'&&v!=='catalog')v='scan';const changed=ui.view!==v;ui.view=v;
+ $('#tabScan').classList.toggle('active',v==='scan');$('#tabCat').classList.toggle('active',v==='catalog');
+ $('#view-scan').hidden=v!=='scan';$('#view-catalog').hidden=v!=='catalog';
+ if(v!=='scan'&&cam.on)stopCamera();
+ if(v==='scan')sizeFx();
+ if(v==='catalog'&&changed)renderGrid({stagger:true});
+ if(changed){const sec=v==='scan'?$('#view-scan'):$('#view-catalog');sec.style.animation='none';void sec.offsetWidth;sec.style.animation=''}
+ if(!skipHash&&location.hash!=='#'+v){try{history.replaceState(null,'','#'+v)}catch(e){location.hash=v}}
+ if(changed)window.scrollTo({top:0})}
+$('#tabScan').addEventListener('click',()=>switchView('scan'));
+$('#tabCat').addEventListener('click',()=>switchView('catalog'));
+window.addEventListener('hashchange',()=>switchView(location.hash==='#catalog'?'catalog':'scan',true));
+$('#soundBtn').addEventListener('click',()=>{prefs.muted=!prefs.muted;ensureAudio();if(master)master.gain.value=prefs.muted?0:.9;save();renderSound();toast(prefs.muted?'Звук выключен':'Звук включён','info');if(!prefs.muted)beep('save')});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(ui.modal){closeModal();return}if(ui.drawer){closeDrawer();return}if(sel.size){sel.clear();renderGrid()}return}
+ if(e.key==='/'&&ui.view==='catalog'&&!ui.drawer&&!ui.modal&&!e.target.closest('input,textarea,select')){e.preventDefault();$('#q').focus();return}
+ if(e.key==='Tab'&&(ui.modal||ui.drawer)){const root=ui.modal?modal:drawer;const f=[...root.querySelectorAll('button,input,select,textarea,summary,[href]')].filter(x=>!x.hidden&&x.offsetParent!==null);if(!f.length)return;const first=f[0],last=f[f.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}});
+
+/* ---------- инициализация ---------- */
+function renderAll(opts={}){$('#tabScan').innerHTML=icon('scan',16)+'Сканер';$('#tabCat').innerHTML=icon('grid',16)+'Каталог <span class="tab-badge">'+products.length+'</span>';
+ renderSound();renderCamBtn();renderDemo();renderStats();renderChips();renderGrid(opts);renderHistory();renderResult(false);$('#exportBtn').disabled=!products.length}
+function ensureLibs(){let tries=0;const check=()=>{if(window.qrcode&&window.jsQR){$('#libwarn').hidden=true;renderAll();if(ui.drawer&&ui.drawer.mode==='detail')openDetail(ui.drawer.id);if(ui.form)renderCodesList();return}if(tries++>12){$('#libwarn').hidden=false;return}setTimeout(check,500)};
+ const inject=src=>{const s=document.createElement('script');s.src=src;document.body.appendChild(s)};
+ if(!window.qrcode)inject('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js');
+ if(!window.jsQR)inject('https://unpkg.com/jsqr@1.4.0/dist/jsQR.js');check()}
+try{
+ if(!storageOk)$('#storeDot').classList.add('bad');
+ $('#sort').value=prefs.sort;renderAll();switchView(location.hash==='#catalog'?'catalog':'scan',true);sizeFx();ensureLibs();save();
+ if(!prefs.welcomed){prefs.welcomed=true;save();setTimeout(()=>toast('Создайте товар и нажмите «Сканировать QR» — запомнится любой код с упаковки','info'),700)}
+}catch(err){$('#libwarn').hidden=false;$('#libwarn').textContent='⚠ Ошибка инициализации: '+err.message}
+})();
+</script>
+</body>
+</html>
