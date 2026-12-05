@@ -507,7 +507,7 @@ footer{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 20px
       <div><h2>Каталог товаров</h2><p class="sub">Создавайте товары и привязывайте любые QR-коды — с упаковки, чека или свои</p></div>
       <div class="cat-actions">
         <button type="button" class="btn ghost" id="exportBtn"></button>
-        <button type="button" class="btn soft" id="ticketBarcodesBtn">Талоны · печать</button>
+        <button type="button" class="btn soft" id="ticketBarcodesBtn">Создать товары талонов</button>
         <button type="button" class="btn primary" id="addBtn"></button>
       </div>
     </div>
@@ -840,26 +840,24 @@ $('#addBtn').innerHTML=icon('plus',17)+'Добавить товар';
 $('#addBtn').addEventListener('click',()=>openEditor(null));
 
 function createTicketBarcodes(){
- const rows=[['1,33','TALON133','TALON-133',1.33],['1,43','TALON143','TALON-143',1.43],['0,73','TALON073','TALON-073',0.73],['2,20','TALON220','TALON-220',2.20],['3,33','TALON333','TALON-333',3.33],['4,00','TALON400','TALON-400',4.00],['5,00','TALON500','TALON-500',5.00],['2,00','TALON200','TALON-200',2.00],['3,00','TALON300','TALON-300',3.00]];
- const made=[];
- rows.forEach(([label,code,sku,price])=>{
+ const rows=[['Талон 1','TALON133','TALON-01',1.33],['Талон 2','TALON143','TALON-02',1.43],['Талон 3','TALON073','TALON-03',0.73],['Талон 4','TALON220','TALON-04',2.20],['Талон 5','TALON333','TALON-05',3.33],['Талон 6','TALON400','TALON-06',4.00],['Талон 7','TALON500','TALON-07',5.00],['Талон 8','TALON200','TALON-08',2.00],['Талон 9','TALON300','TALON-09',3.00]];
+ let added=0,updated=0;
+ rows.forEach(([name,code,sku,price])=>{
   let p=products.find(x=>x.sku===sku||x.codes?.some(c=>c.v===code));
-  if(!p){p={id:uid(),name:'Талоны QR '+label,cat:'Талоны',price,qty:999,sku,desc:'Печатный талон со штрихкодом Code 39.',emoji:'🎫',acc:ACCENTS[0],createdAt:Date.now(),codes:[{v:code,src:'gen',ts:Date.now(),type:'barcode',format:'CODE_39'}]};products.unshift(p)}
-  else if(!p.codes.some(c=>c.v===code))p.codes.push({v:code,src:'gen',ts:Date.now(),type:'barcode',format:'CODE_39'});
-  else p.codes=p.codes.map(c=>c.v===code?{...c,type:'barcode',format:'CODE_39'}:c);
-  made.push({label,code,price,product:p});
+  if(!p){
+   p={id:uid(),name,cat:'Талоны',price,qty:1,sku,desc:'Талон со встроенным QR-кодом. Цену можно изменить в карточке товара.',emoji:'🎫',acc:ACCENTS[0],createdAt:Date.now(),codes:[{v:code,src:'gen',ts:Date.now()}]};
+   products.unshift(p);added++;
+  }else{
+   p.name=name;p.cat='Талоны';p.sku=sku;p.emoji='🎫';p.desc='Талон со встроенным QR-кодом. Цену можно изменить в карточке товара.';
+   const exists=p.codes.some(c=>c.v===code);
+   p.codes=p.codes.filter(c=>c.v!==code);
+   p.codes.unshift({v:code,src:'gen',ts:Date.now()});
+   if(!exists)updated++;
+  }
  });
  save();renderAll({stagger:true});
- const items=made.map(({label,code,price})=>{
-  const svg=barcodeSVG(code,'CODE_39',{width:1.05,height:38,margin:1,displayValue:false});
-  return {label,code,price,svg};
- });
- if(items.some(x=>!x.svg)){toast('Не удалось создать штрихкоды: библиотека ещё загружается','warn');return}
- const w=window.open('','_blank');
- if(!w){toast('Разреши всплывающее окно для печати талонов','warn');return}
- w.document.open();w.document.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Талоны QR — печать</title><style>@page{size:58mm auto;margin:2mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:"Times New Roman",Times,serif}.ticket{width:54mm;min-height:25mm;break-inside:avoid;page-break-inside:avoid;padding:1mm 0 2mm;border-bottom:.2mm dashed #aaa}.heading{font-family:"Times New Roman",Times,serif;font-size:17pt;font-weight:bold;line-height:1.02}.price{font-family:"Times New Roman",Times,serif;font-size:17pt;font-weight:bold;line-height:1.05;margin-top:.4mm}.barcode{display:block;width:50mm;height:10mm;object-fit:fill;margin-top:1mm}.code{font:6pt Arial,sans-serif;letter-spacing:.4px;margin-top:.3mm}@media screen{body{width:58mm;margin:10px auto}.ticket{margin-bottom:5px;outline:1px solid #ddd}}@media print{.ticket:last-child{border:0}}</style></head><body>'+items.map(x=>'<section class="ticket"><div class="heading">Талоны QR</div><div class="price">'+x.label+'</div>'+x.svg.replace('<svg ','<svg class="barcode" ')+'<div class="code">'+x.code+'</div></section>').join('')+'<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>');
- w.document.close();
- toast('9 талонов добавлены в каталог. Открыта версия для печати.','ok');
+ switchView('catalog');
+ toast('Готово: товары талонов добавлены. Открой карточку любого талона и измени цену.','ok');
 }
 $('#ticketBarcodesBtn').addEventListener('click',createTicketBarcodes);
 
