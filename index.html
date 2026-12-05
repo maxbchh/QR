@@ -626,7 +626,30 @@ const primary=p=>p.codes[0]?p.codes[0].v:'';
 const allCodes=()=>products.flatMap(p=>p.codes.map(c=>c.v));
 function genCode(){let c;const set=new Set(allCodes().map(x=>x.toLowerCase()));do{c='KK-'+[...crypto.getRandomValues(new Uint8Array(3))].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()}while(set.has(c.toLowerCase()));return c}
 function barcodeSVG(value,format){if(!window.JsBarcode)return null;try{let f=format||'CODE128';f=({EAN_13:'EAN13',EAN_8:'EAN8',UPC_A:'UPC',UPC_E:'UPCE',CODE_128:'CODE128',CODE_39:'CODE39',CODE_93:'CODE93',ITF:'ITF',CODABAR:'codabar'})[f]||f;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');window.JsBarcode(svg,String(value),{format:f,displayValue:false,margin:4,lineColor:'#10141C',background:'#F5F1E4'});return new XMLSerializer().serializeToString(svg)}catch(e){return null}}
-function decodeAny(canvas){try{const ctx=canvas.getContext('2d',{willReadFrequently:true}),w=canvas.width,h=canvas.height,img=ctx.getImageData(0,0,w,h);if(window.jsQR){const q=jsQR(img.data,w,h,{inversionAttempts:'attemptBoth'});if(q&&q.data)return {data:q.data,format:'QR_CODE',location:q.location}}if(window.ZXing){const z=window.ZXing,reader=new z.MultiFormatReader(),hints=new Map();hints.set(z.DecodeHintType.POSSIBLE_FORMATS,[z.BarcodeFormat.EAN_13,z.BarcodeFormat.EAN_8,z.BarcodeFormat.UPC_A,z.BarcodeFormat.UPC_E,z.BarcodeFormat.CODE_128,z.BarcodeFormat.CODE_39,z.BarcodeFormat.CODE_93,z.BarcodeFormat.ITF,z.BarcodeFormat.CODABAR,z.BarcodeFormat.QR_CODE,z.BarcodeFormat.DATA_MATRIX,z.BarcodeFormat.PDF_417,z.BarcodeFormat.AZTEC]);reader.setHints(hints);try{const src=new z.RGBLuminanceSource(img.data,w,h),bitmap=new z.BinaryBitmap(new z.HybridBinarizer(src)),result=reader.decode(bitmap);return {data:result.getText(),format:String(result.getBarcodeFormat()),location:null}}catch(e){return null}finally{reader.reset()}}}catch(e){}return null}
+function decodeAny(canvas){
+ try{
+  const ctx=canvas.getContext('2d',{willReadFrequently:true}),w=canvas.width,h=canvas.height,img=ctx.getImageData(0,0,w,h);
+  if(window.jsQR){const q=jsQR(img.data,w,h,{inversionAttempts:'attemptBoth'});if(q&&q.data)return {data:q.data,format:'QR_CODE',location:q.location}}
+  if(window.ZXing){
+   const z=window.ZXing,reader=new z.MultiFormatReader(),hints=new Map();
+   const formats=['EAN_13','EAN_8','UPC_A','UPC_E','CODE_128','CODE_39','CODE_93','ITF','CODABAR','QR_CODE','DATA_MATRIX','PDF_417','AZTEC'].map(k=>z.BarcodeFormat[k]).filter(Boolean);
+   if(z.DecodeHintType.POSSIBLE_FORMATS)hints.set(z.DecodeHintType.POSSIBLE_FORMATS,formats);
+   if(z.DecodeHintType.TRY_HARDER)hints.set(z.DecodeHintType.TRY_HARDER,true);
+   if(z.DecodeHintType.ALSO_INVERTED)hints.set(z.DecodeHintType.ALSO_INVERTED,true);
+   reader.setHints(hints);
+   const src=new z.RGBLuminanceSource(img.data,w,h);
+   const binarizers=[z.HybridBinarizer,z.GlobalHistogramBinarizer].filter(Boolean);
+   for(const Binarizer of binarizers){
+    try{
+     const bitmap=new z.BinaryBitmap(new Binarizer(src)),result=reader.decode(bitmap);
+     if(result){const fmt=result.getBarcodeFormat();return {data:result.getText(),format:fmt&&fmt.toString?fmt.toString():String(fmt),location:null}}
+    }catch(e){try{reader.reset()}catch(_){}}
+   }
+   reader.reset();
+  }
+ }catch(e){console.debug('Barcode decode:',e)}
+ return null
+}
 function codeOwner(v,excludeId){const t=String(v).trim().toLowerCase();return products.find(p=>p.id!==excludeId&&p.codes.some(c=>c.v.toLowerCase()===t))||null}
 function lookup(raw){const t=String(raw||'').trim();if(!t)return null;const tl=t.toLowerCase();
  let p=products.find(x=>x.codes.some(c=>c.v===t));if(p)return p;
@@ -938,12 +961,12 @@ mBackdrop.addEventListener('click',closeModal);
 function bStatus(k,t){const c=$('#bstatus');if(c){c.className='status-chip'+(k?' st-'+k:'');c.querySelector('span:last-child').textContent=t}}
 function sizeBfx(){const vp=$('#bvp'),cv=$('#bfx');if(!vp||!cv||!ui.modal||ui.modal.kind!=='bind')return;const r=vp.getBoundingClientRect();if(r.width<2)return;const dpr=Math.min(2,devicePixelRatio||1);bind.w=r.width;bind.h=r.height;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);cv.getContext('2d').setTransform(dpr,0,0,dpr,0,0)}
 function openBind(target){stopCamera();bind.target=target;const p=target.mode==='product'?byId(target.id):null;if(target.mode==='product'&&!p)return;
- modal.innerHTML=`<div class="modal-card"><div class="modal-head"><div><div class="dh-title">Сканируйте QR товара</div><div class="dh-sub">${target.mode==='form'?'код привяжется к создаваемому товару':'к «'+esc(p.name)+'»'} · подойдёт любой QR: ссылка, номер, текст</div></div><button type="button" class="icon-btn" data-mact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
+ modal.innerHTML=`<div class="modal-card"><div class="modal-head"><div><div class="dh-title">Сканируйте код товара</div><div class="dh-sub">${target.mode==='form'?'код привяжется к создаваемому товару':'к «'+esc(p.name)+'»'} · подойдёт любой QR: ссылка, номер, текст</div></div><button type="button" class="icon-btn" data-mact="close" aria-label="Закрыть">${icon('x',17)}</button></div>
  <div class="modal-body">
   <div class="viewport" id="bvp"><video id="bcam" autoplay playsinline muted></video><canvas id="bfx"></canvas><span class="corner c-tl"></span><span class="corner c-tr"></span><span class="corner c-bl"></span><span class="corner c-br"></span><div class="laser"></div><div class="cam-off">${icon('video',44)}<b>Запуск камеры…</b><span>если камера недоступна — фото или ручной ввод ниже</span></div></div>
   <span class="status-chip st-wait" id="bstatus"><span class="dot"></span><span>Запуск камеры…</span></span>
   <div id="bmsg"></div>
-  <div class="scan-controls" style="margin-top:0"><button type="button" class="btn ghost" data-mact="switch" id="bswitch" hidden>${icon('refresh',15)}Сменить</button><button type="button" class="btn ghost" data-mact="photo">${icon('image',15)}Фото с QR</button><input type="file" id="bfile" accept="image/*" hidden><form class="manual-form" id="bmanualForm"><input id="bmanual" placeholder="или введите содержимое QR" autocomplete="off" spellcheck="false"><button type="submit" class="btn soft">Привязать</button></form></div>
+  <div class="scan-controls" style="margin-top:0"><button type="button" class="btn ghost" data-mact="switch" id="bswitch" hidden>${icon('refresh',15)}Сменить</button><button type="button" class="btn ghost" data-mact="photo">${icon('image',15)}Фото с QR</button><input type="file" id="bfile" accept="image/*" hidden><form class="manual-form" id="bmanualForm"><input id="bmanual" placeholder="или введите содержимое кода" autocomplete="off" spellcheck="false"><button type="submit" class="btn soft">Привязать</button></form></div>
   <button type="button" class="btn ghost block" data-mact="close">Отмена</button>
  </div></div>`;
  openModal('bind');sizeBfx();startBind();
@@ -956,7 +979,7 @@ async function startBind(deviceId){const v=$('#bcam');if(!v)return;
   if(!ui.modal||ui.modal.kind!=='bind'){stream.getTracks().forEach(t=>t.stop());return}
   bind.stream=stream;v.srcObject=stream;await v.play().catch(()=>{});
   const st=stream.getVideoTracks()[0]?stream.getVideoTracks()[0].getSettings():{};bind.mirrored=st.facingMode==='user';v.style.transform=bind.mirrored?'scaleX(-1)':'none';
-  bind.on=true;$('#bvp').classList.add('scanning');sizeBfx();bStatus('run','Поднесите QR-код к камере');ensureBindLoop();
+  bind.on=true;$('#bvp').classList.add('scanning');sizeBfx();bStatus('run','Поднесите QR-код или штрихкод к камере');ensureBindLoop();
   try{bind.devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const sw=$('#bswitch');if(sw)sw.hidden=bind.devices.length<2}catch(e){}
  }catch(e){bStatus('err','Нет доступа к камере');const off=$('#bvp .cam-off');if(off){off.querySelector('b').textContent='Камера недоступна';off.querySelector('span').textContent='Разрешите доступ или используйте фото / ручной ввод'}toast('Камера недоступна — привяжите код по фото или вручную','warn')}}
 function stopBind(){bind.on=false;if(bind.raf!=null){cancelAnimationFrame(bind.raf);bind.raf=null}if(bind.stream){bind.stream.getTracks().forEach(t=>t.stop());bind.stream=null}bind.corners=null;const v=$('#bcam');if(v)v.srcObject=null}
@@ -966,7 +989,7 @@ function bindTick(t){bind.raf=null;const cv=$('#bfx'),v=$('#bcam');if(!cv||!v||!
   const mp=p=>{let x=p.x*k*s+ox,y=p.y*k*s+oy;if(bind.mirrored)x=bind.w-x;return{x,y}};
   ctx.save();ctx.globalAlpha=Math.max(0,a);ctx.strokeStyle='#3BE9A0';ctx.lineWidth=3;ctx.shadowColor='#3BE9A0';ctx.shadowBlur=14;const pts=bind.corners.pts.map(mp);ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<4;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.stroke();ctx.restore()}else bind.corners=null;
  if(bind.on&&!document.hidden&&t>bind.nextDec&&v.readyState>=2&&v.videoWidth>0){bind.nextDec=t+140;bind.decN++;
-  const cw=Math.min(bind.decN%5===0?1280:640,v.videoWidth),ch=Math.round(v.videoHeight*cw/v.videoWidth);
+  const cw=Math.min(1600,v.videoWidth),ch=Math.round(v.videoHeight*cw/v.videoWidth);
   if(bCap.width!==cw||bCap.height!==ch){bCap.width=cw;bCap.height=ch}
   bCapCtx.drawImage(v,0,0,cw,ch);
   try{const res=decodeAny(bCap);if(res&&res.data){const now=Date.now();if(res.data!==bind.lastCode||now-bind.lastAt>2500){bind.lastCode=res.data;bind.lastAt=now;if(res.location){const L=res.location;bind.corners={pts:[L.topLeftCorner,L.topRightCorner,L.bottomRightCorner,L.bottomLeftCorner],until:t+900}}bindCapture(res.data,'scan',res.format)}}}catch(e){}}
@@ -979,14 +1002,14 @@ function bindCapture(raw,src,format){const v=String(raw||'').trim();if(!v||!bind
  if(tgt.mode==='form'){if(!ui.form){closeModal();return}
   if(ui.form.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){bShowMsg('warn','Этот код уже привязан к товару',v,true);beep('miss');return}
   const other=codeOwner(v,ui.drawer?ui.drawer.id:null);if(other){bShowMsg('warn',`Код уже у «${other.name}»`,v,true);beep('miss');return}
-  ui.form.codes.push({v,src,ts:Date.now(),...(format?{type:format==='QR_CODE'?'qr':'barcode',format}:{})});renderCodesList(true);beep('ok');bStatus('ok','Код запомнен ✓');bShowMsg('ok','QR запомнен и привязан',v);
+  ui.form.codes.push({v,src,ts:Date.now(),...(format?{type:format==='QR_CODE'?'qr':'barcode',format}:{})});renderCodesList(true);beep('ok');bStatus('ok','Код запомнен ✓');bShowMsg('ok','Код запомнен и привязан',v);
   const vp=$('#bvp');if(vp)vp.classList.add('flash-ok');clearTimeout(bind.closeT);bind.closeT=setTimeout(closeModal,750)}
  else{const p=byId(tgt.id);if(!p){closeModal();return}
   if(p.codes.some(c=>c.v.toLowerCase()===v.toLowerCase())){bShowMsg('warn','Этот код уже у этого товара',v,true);beep('miss');return}
   const other=codeOwner(v,p.id);if(other){bShowMsg('warn',`Код уже у «${other.name}»`,v,true);beep('miss');return}
   p.codes.push({v,src,ts:Date.now(),...(format?{type:format==='QR_CODE'?'qr':'barcode',format}:{})});save();afterBind(v,p);renderAll({flashId:p.id});if(ui.drawer&&ui.drawer.mode==='detail'&&ui.drawer.id===p.id)openDetail(p.id);
   beep('ok');bStatus('ok','Код привязан ✓');bShowMsg('ok',`Привязано к «${p.name}»`,v);const vp=$('#bvp');if(vp)vp.classList.add('flash-ok');
-  clearTimeout(bind.closeT);bind.closeT=setTimeout(()=>{closeModal();toast(`QR привязан к «${p.name}» — теперь сканер его пробивает`,'ok')},750)}}
+  clearTimeout(bind.closeT);bind.closeT=setTimeout(()=>{closeModal();toast(`Код привязан к «${p.name}» — теперь сканер его пробивает`,'ok')},750)}}
 modal.addEventListener('click',e=>{const b=e.target.closest('[data-mact]');if(b){const a=b.dataset.mact;
  if(a==='close')closeModal();
  else if(a==='msgok'){const box=$('#bmsg');if(box)box.innerHTML='';bind.lastCode='';bStatus('run','Поднесите QR-код к камере')}
